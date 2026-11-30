@@ -370,7 +370,7 @@ To prevent autoregressive data leakage across sliding window horizons, chronolog
 ## 6. Normalization Protocol
 - **Primary Method**: Standard z-score standardization ($x' = (x - \\mu) / \\sigma$).
 - **Strict Isolation**: Parameters $\\mu, \\sigma$ are fitted **strictly on the 294,528 station-hours of the training partition** (observations $\\le$ `2021-02-05 23:00:00`). Zero validation or test data leakage.
-- **Stored Format**: Pre-computed statistics are provided in `metadata/normalization_stats.json`. Raw tensors $X$ in `train/`, `validation/`, and `test/` remain unnormalized on disk so that researchers can inspect native physical units ($\mu\\text{g/m}^3$, $^\\circ\\text{C}$, $\\text{km/h}$) or apply alternative scalings (min-max, robust, log1p).
+- **Stored Format**: Pre-computed statistics are provided in `metadata/normalization_stats.json`. Raw tensors $X$ in `train/`, `validation/`, and `test/` remain unnormalized on disk so that researchers can inspect native physical units ($\\mu\\text{g/m}^3$, $^\\circ\\text{C}$, $\\text{km/h}$) or apply alternative scalings (min-max, robust, log1p).
 
 ---
 

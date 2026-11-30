@@ -317,29 +317,30 @@ def run_all_assertions() -> Dict[str, Any]:
     print("  [PASS] Metadata CSVs, JSON manifest, and Parquet metadata 100% consistent.")
 
     # --------------------------------------------------------------------------
-    # Check 14: Raw Data Immutability
+    # Check 14: Raw Data Immutability (Manifest-Backed Verification)
+    # Historical note: original local runs counted 683 files due to gitignored
+    # [REJECTED] archive ATC_TRAFFIC_DATA.zip (*.zip). Git HEAD tracks 682 files.
     # --------------------------------------------------------------------------
     print("\n[Check 14/15] Verifying raw data cryptographic immutability (data/raw/)...")
-    with open(RAW_MANIFEST_PATH, "r", encoding="utf-8") as f:
-        raw_manifest = json.load(f)
+    from src.preprocessing.build_provenance import verify_raw_manifest
 
-    actual_raw_files = [p for p in RAW_DIR.rglob("*") if p.is_file()]
-    assert len(actual_raw_files) == len(raw_manifest) == 683, f"Raw file count mismatch! Expected 683, got {len(actual_raw_files)}"
-
-    # Spot check primary files
-    key_files = [
-        "air_quality/epd_air_quality_2019_2021_hourly.csv",
-        "station_metadata/air_quality_stations.csv",
-        "traffic/speedmap.xsd",
-    ]
-    for kf in key_files:
-        p = RAW_DIR / kf
-        assert p.exists(), f"Raw file {kf} missing!"
-        h = compute_sha256(p)
-        assert h == raw_manifest[kf]["sha256"], f"Raw file {kf} hash mismatch!"
-
-    results["check_14_raw_data_immutability"] = {"status": "PASSED", "raw_files_verified": 683}
-    print("  [PASS] All 683 files in data/raw/ confirmed 100% untouched.")
+    manifest_summary = verify_raw_manifest(
+        raw_dir=RAW_DIR,
+        manifest_json=RAW_MANIFEST_PATH,
+        source_manifest_json=RAW_DIR / "source_manifest.json",
+    )
+    assert manifest_summary["missing"] == [], f"Missing raw files: {manifest_summary['missing']}"
+    assert manifest_summary["modified"] == [], f"Modified raw files: {manifest_summary['modified']}"
+    assert manifest_summary["unexpected"] == [], f"Unexpected raw files: {manifest_summary['unexpected']}"
+    assert manifest_summary["source_manifest_mismatches"] == [], (
+        f"Source manifest SHA-256 mismatch: {manifest_summary['source_manifest_mismatches']}"
+    )
+    verified_raw = manifest_summary["tracked_files_verified"]
+    results["check_14_raw_data_immutability"] = {
+        "status": "PASSED",
+        "raw_files_verified": verified_raw,
+    }
+    print(f"  [PASS] All {verified_raw} tracked files in data/raw/ and source_manifest.json confirmed 100% untouched.")
 
     # --------------------------------------------------------------------------
     # Check 15: Cryptographic Checksum Verification (SHA256SUMS)

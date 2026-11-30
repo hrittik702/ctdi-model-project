@@ -1,5 +1,10 @@
 # Spatial Model: Geographic Distance Graph Prior
 
+> [!NOTE]
+> **Phase 4B-R.6 Spatial Contract Reconciliation (`2026-11-29`):**
+> - **Authoritative Spatial Contract**: The canonical 16-station ordering (`station_ids = [66, 69, ..., 83]`) and symmetric zero-diagonal Haversine distance matrix $\mathbf{D} \in \mathbb{R}^{16 \times 16}$ (km) are versioned in [hk_spatial_contract_v1.json](../../configs/hk_spatial_contract_v1.json) and yielded directly by `HongKongSpatialTemporalDataset` (`distance_matrix` / `station_ids`). Note: the historical path `data/interim/spatial_distance_matrix.npy` below is superseded by `data/interim/aligned/spatial_distance_matrix.npy` and `configs/hk_spatial_contract_v1.json`.
+> - **Implementation Status**: Spatial metadata and contracts are **implemented and verified**; the trainable PyTorch Spatial Graph Convolution / Spatial Attention layer below is **`PLANNED` for Phase 4C-0 (HK CTDI) and Phase 4C-1 (Spatial-Temporal Diffusion)**.
+
 ---
 
 ## 1. Spatial Adjacency Matrix Formulation

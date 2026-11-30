@@ -13,7 +13,7 @@ import hashlib
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 
 
 def calculate_sha256(file_path: Path) -> str:
@@ -27,6 +27,7 @@ def calculate_sha256(file_path: Path) -> str:
 
 def build_raw_manifest(raw_dir: Path, output_json: Path) -> Dict[str, Any]:
     """Compute exhaustive SHA-256 manifest of all files in raw directory."""
+    output_json.parent.mkdir(parents=True, exist_ok=True)
     raw_files = sorted([p for p in raw_dir.glob("**/*") if p.is_file()])
     manifest = {}
     for p in raw_files:
@@ -38,6 +39,56 @@ def build_raw_manifest(raw_dir: Path, output_json: Path) -> Dict[str, Any]:
     with open(output_json, "w", encoding="utf-8") as f:
         json.dump(manifest, f, indent=2)
     return manifest
+
+
+def verify_raw_manifest(
+    raw_dir: Path,
+    manifest_json: Path,
+    source_manifest_json: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Verify raw directory integrity against a full SHA-256 manifest and historical source_manifest."""
+    raw_path = Path(raw_dir)
+    manifest_path = Path(manifest_json)
+    if not manifest_path.exists():
+        raise FileNotFoundError(f"Raw SHA-256 manifest not found: {manifest_path}")
+
+    with open(manifest_path, "r", encoding="utf-8") as f:
+        manifest = json.load(f)
+
+    disk_files = {
+        str(p.relative_to(raw_path)): p for p in sorted(raw_path.rglob("*")) if p.is_file()
+    }
+    missing = sorted(k for k in manifest if k not in disk_files)
+    unexpected = sorted(k for k in disk_files if k not in manifest)
+    modified: List[str] = []
+
+    for rel_path, entry in manifest.items():
+        p = disk_files.get(rel_path)
+        if p is not None and calculate_sha256(p) != entry["sha256"]:
+            modified.append(rel_path)
+
+    source_mismatches: List[str] = []
+    if source_manifest_json is not None and Path(source_manifest_json).exists():
+        with open(source_manifest_json, "r", encoding="utf-8") as f:
+            src_manifest = json.load(f)
+        for src in src_manifest.get("sources", []):
+            expected_sha = src.get("sha256")
+            local_rel = src.get("local_path")
+            if not expected_sha or not local_rel:
+                continue
+            target = raw_path.parent.parent / local_rel
+            if not target.exists() or calculate_sha256(target) != expected_sha:
+                source_mismatches.append(local_rel)
+
+    return {
+        "tracked_files_verified": len(manifest) - len(missing) - len(modified),
+        "manifest_count": len(manifest),
+        "disk_count": len(disk_files),
+        "missing": missing,
+        "unexpected": unexpected,
+        "modified": modified,
+        "source_manifest_mismatches": source_mismatches,
+    }
 
 
 def build_provenance_metadata(

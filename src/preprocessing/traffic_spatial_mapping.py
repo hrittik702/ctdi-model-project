@@ -29,7 +29,7 @@ Outputs:
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, Any, List, Tuple
+from typing import Dict, Any, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 
@@ -59,15 +59,25 @@ def haversine_distance_km(lat1: float, lon1: float, lat2: float, lon2: float) ->
     return float(EARTH_RADIUS_KM * c)
 
 
-def compute_spatial_weights() -> Tuple[pd.DataFrame, pd.DataFrame]:
+def compute_spatial_weights(
+    station_metadata_path: Optional[Path] = None,
+    traffic_speed_info_path: Optional[Path] = None,
+) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """Compute pairwise distances and IDW (p=2) spatial weights between 16 AQ stations and 6 links."""
+    st_path = Path(station_metadata_path) if station_metadata_path is not None else STATION_METADATA_PATH
+    tr_path = Path(traffic_speed_info_path) if traffic_speed_info_path is not None else TRAFFIC_SPEED_INFO_PATH
+    if not st_path.exists():
+        raise FileNotFoundError(f"Station metadata CSV not found: {st_path}")
+    if not tr_path.exists():
+        raise FileNotFoundError(f"Traffic speed link metadata CSV not found: {tr_path}")
+
     # 1. Load target 16 AQ stations
-    df_stations = pd.read_csv(STATION_METADATA_PATH)
+    df_stations = pd.read_csv(st_path)
     df_stations["in_ctdi_study"] = df_stations["in_ctdi_study"].astype(str).str.strip().str.lower() == "true"
     df_stations = df_stations[df_stations["in_ctdi_study"]].sort_values("station_id").reset_index(drop=True)
 
     # 2. Load georeferenced links
-    df_links = pd.read_csv(TRAFFIC_SPEED_INFO_PATH)
+    df_links = pd.read_csv(tr_path)
     # Compute midpoint centroid coordinates as documented in research assumptions
     df_links["midpoint_latitude"] = (df_links["start_node_latitude"] + df_links["end_node_latitude"]) / 2.0
     df_links["midpoint_longitude"] = (df_links["start_node_longitude"] + df_links["end_node_longitude"]) / 2.0
@@ -153,43 +163,104 @@ def compute_spatial_weights() -> Tuple[pd.DataFrame, pd.DataFrame]:
     return df_weights, df_station_summary
 
 
-def project_traffic_to_stations(df_weights: pd.DataFrame) -> pd.DataFrame:
-    """Project hourly traffic speeds and congestion from links to stations using IDW weights."""
-    print(f"\nLoading hourly link traffic data from: {TRAFFIC_HOURLY_PATH}")
-    # We only need the 6 georeferenced links for spatial IDW projection
-    georef_link_ids = df_weights["link_id"].unique().tolist()
-    print(f"Filtering to the {len(georef_link_ids)} georeferenced links: {georef_link_ids}")
+def project_traffic_to_stations(
+    df_weights: pd.DataFrame,
+    df_hourly: Optional[pd.DataFrame] = None,
+    *,
+    use_local_radius: bool = False,
+) -> pd.DataFrame:
+    """Project hourly traffic speeds and congestion from links to stations using normalized IDW.
 
-    df_hourly = pd.read_parquet(
-        TRAFFIC_HOURLY_PATH,
-        filters=[("link_id", "in", georef_link_ids)]
-    )
-    print(f"Loaded {len(df_hourly):,} hourly link records for georeferenced links.")
+    Computes realized-weight averages independently for each traffic feature:
+        estimate = sum(w_i * valid_x_i) / sum(w_i for valid_x_i)
+    When zero realized valid weights exist, emits explicit NaN rather than 0.0.
+    """
+    from src.preprocessing.traffic_hourly_aggregation import validate_unique_link_hours
 
-    # Merge weights with hourly data
-    # Key: link_id
-    df_merged = pd.merge(
-        df_hourly,
-        df_weights[["station_id", "station_name", "link_id", "distance_km", "idw_weight_global", "idw_weight_local", "is_within_10km"]],
-        on="link_id",
-        how="inner"
-    )
+    weight_col = "idw_weight_local" if use_local_radius else "idw_weight_global"
+    if weight_col not in df_weights.columns:
+        raise ValueError(f"Weight column '{weight_col}' not found in df_weights.")
 
-    # Compute weighted speed and congestion for every station and hourly_timestamp
-    df_merged["weighted_speed_global"] = df_merged["traffic_speed_hourly"] * df_merged["idw_weight_global"]
-    df_merged["weighted_congestion_global"] = df_merged["traffic_congestion_hourly"] * df_merged["idw_weight_global"]
+    w_vals = df_weights[weight_col].to_numpy(dtype=np.float64)
+    if np.any(~np.isfinite(w_vals)) or np.any(w_vals < 0.0):
+        raise ValueError(f"Spatial weights in '{weight_col}' must be finite and non-negative.")
 
-    df_station_hourly = df_merged.groupby(["station_id", "hourly_timestamp"]).agg(
-        traffic_speed_station_hourly=("weighted_speed_global", "sum"),
-        traffic_congestion_station_hourly=("weighted_congestion_global", "sum"),
-        contributing_links_count=("link_id", "count"),
-        nearest_link_distance_km=("distance_km", "min")
+    georef_link_ids = df_weights["link_id"].astype(str).unique().tolist()
+    if df_hourly is None:
+        print(f"\nLoading hourly link traffic data from: {TRAFFIC_HOURLY_PATH}")
+        print(f"Filtering to the {len(georef_link_ids)} georeferenced links: {georef_link_ids}")
+        df_hourly_src = pd.read_parquet(
+            TRAFFIC_HOURLY_PATH,
+            filters=[("link_id", "in", georef_link_ids)]
+        )
+    else:
+        df_hourly_src = df_hourly.copy()
+        df_hourly_src["link_id"] = df_hourly_src["link_id"].astype(str)
+        df_hourly_src = df_hourly_src[df_hourly_src["link_id"].isin(georef_link_ids)].copy()
+
+    if "hourly_timestamp" not in df_hourly_src.columns and "timestamp" in df_hourly_src.columns:
+        df_hourly_src = df_hourly_src.rename(columns={"timestamp": "hourly_timestamp"})
+
+    if df_hourly_src.empty:
+        return pd.DataFrame(columns=[
+            "station_id",
+            "timestamp",
+            "traffic_speed_station_hourly",
+            "traffic_congestion_station_hourly",
+            "contributing_links_count",
+            "nearest_link_distance_km",
+            "spatial_confidence_flag",
+        ])
+
+    # Validate strict uniqueness on (link_id, hourly_timestamp) before spatial IDW aggregation
+    validate_unique_link_hours(df_hourly_src)
+
+    print(f"Loaded {len(df_hourly_src):,} hourly link records for georeferenced links.")
+
+    df_w = df_weights[["station_id", "station_name", "link_id", "distance_km", weight_col]].copy()
+    df_w["link_id"] = df_w["link_id"].astype(str)
+    df_merged = pd.merge(df_hourly_src, df_w, on="link_id", how="inner")
+
+    w = df_merged[weight_col].to_numpy(dtype=np.float64)
+    spd = df_merged["traffic_speed_hourly"].to_numpy(dtype=np.float64)
+    cng = df_merged["traffic_congestion_hourly"].to_numpy(dtype=np.float64)
+
+    valid_spd = np.isfinite(spd) & (w > 0.0)
+    valid_cng = np.isfinite(cng) & (w > 0.0)
+    valid_any = valid_spd | valid_cng
+
+    df_merged["_spd_wsum"] = np.where(valid_spd, spd * w, 0.0)
+    df_merged["_spd_wt"] = np.where(valid_spd, w, 0.0)
+    df_merged["_cng_wsum"] = np.where(valid_cng, cng * w, 0.0)
+    df_merged["_cng_wt"] = np.where(valid_cng, w, 0.0)
+    df_merged["_valid_cnt"] = valid_any.astype(np.int16)
+
+    df_station_hourly = df_merged.groupby(["station_id", "hourly_timestamp"], sort=True).agg(
+        _spd_wsum=("_spd_wsum", "sum"),
+        _spd_wt=("_spd_wt", "sum"),
+        _cng_wsum=("_cng_wsum", "sum"),
+        _cng_wt=("_cng_wt", "sum"),
+        contributing_links_count=("_valid_cnt", "sum"),
+        nearest_link_distance_km=("distance_km", "min"),
     ).reset_index()
 
-    df_station_hourly["traffic_speed_station_hourly"] = df_station_hourly["traffic_speed_station_hourly"].round(2).astype("float32")
-    df_station_hourly["traffic_congestion_station_hourly"] = df_station_hourly["traffic_congestion_station_hourly"].round(4).astype("float32")
+    spd_wt = df_station_hourly["_spd_wt"].to_numpy(dtype=np.float64)
+    cng_wt = df_station_hourly["_cng_wt"].to_numpy(dtype=np.float64)
+    spd_num = df_station_hourly["_spd_wsum"].to_numpy(dtype=np.float64)
+    cng_num = df_station_hourly["_cng_wsum"].to_numpy(dtype=np.float64)
+
+    spd_est = np.divide(spd_num, spd_wt, out=np.full_like(spd_num, np.nan, dtype=np.float64), where=spd_wt > 0.0)
+    cng_est = np.divide(cng_num, cng_wt, out=np.full_like(cng_num, np.nan, dtype=np.float64), where=cng_wt > 0.0)
+
+    # Assert finite on valid estimates (never inf)
+    if np.any(np.isinf(spd_est)) or np.any(np.isinf(cng_est)):
+        raise ValueError("Non-finite IDW traffic estimate encountered during spatial normalization.")
+
+    df_station_hourly["traffic_speed_station_hourly"] = np.round(spd_est, 2).astype("float32")
+    df_station_hourly["traffic_congestion_station_hourly"] = np.round(cng_est, 4).astype("float32")
     df_station_hourly["nearest_link_distance_km"] = df_station_hourly["nearest_link_distance_km"].round(2).astype("float32")
     df_station_hourly["contributing_links_count"] = df_station_hourly["contributing_links_count"].astype("int16")
+    df_station_hourly = df_station_hourly.drop(columns=["_spd_wsum", "_spd_wt", "_cng_wsum", "_cng_wt"])
 
     # Add spatial confidence flag
     conditions = [
@@ -200,7 +271,8 @@ def project_traffic_to_stations(df_weights: pd.DataFrame) -> pd.DataFrame:
     df_station_hourly["spatial_confidence_flag"] = np.select(conditions, choices, default="REMOTE_BACKGROUND")
 
     # Rename hourly_timestamp to timestamp for consistency
-    df_station_hourly.rename(columns={"hourly_timestamp": "timestamp"}, inplace=True)
+    df_station_hourly = df_station_hourly.rename(columns={"hourly_timestamp": "timestamp"})
+    df_station_hourly = df_station_hourly.sort_values(["station_id", "timestamp"]).reset_index(drop=True)
 
     return df_station_hourly
 

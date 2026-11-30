@@ -15,6 +15,7 @@ import GlassmorphicTooltip from '../components/GlassmorphicTooltip';
 import ProjectIcon from '../components/ui/ProjectIcon';
 import { CANONICAL_CHANNELS } from '../constants/datasetContract';
 import SectionHeading from '../components/ui/SectionHeading';
+import api from '../services/api';
 
 // Static channel categories grouped once at module level
 const CRITERIA_POLLUTANTS = CANONICAL_CHANNELS.filter(c => c.category === 'air_quality');
@@ -29,7 +30,11 @@ export default function TrajectoryExplorerView({
   targetPollutant = 'PM2.5',
   setTargetPollutant,
   pollutants = [],
+  activeChannels = CANONICAL_CHANNELS,
+  selectedConfig = 'hk-b',
+  selectedStation = 'CW',
   sampleData,
+  sampleError = null,
   chartData = [],
   visibleModels,
   setVisibleModels,
@@ -39,6 +44,10 @@ export default function TrajectoryExplorerView({
   axisStroke,
   isLoading = false
 }) {
+  const [isContextOpen, setIsContextOpen] = useState(false);
+  const [contextPayload, setContextPayload] = useState(null);
+  const [contextLoading, setContextLoading] = useState(false);
+  const [contextErr, setContextErr] = useState(null);
   const [isSeriesDropdownOpen, setIsSeriesDropdownOpen] = useState(false);
   const [isChannelDropdownOpen, setIsChannelDropdownOpen] = useState(false);
   const seriesDropdownRef = useRef(null);
@@ -100,10 +109,51 @@ export default function TrajectoryExplorerView({
   const channelObj = CANONICAL_CHANNELS.find(c => c.name === targetPollutant || c.label === targetPollutant) || CANONICAL_CHANNELS[0];
   const channelUnit = channelObj?.unit || 'µg/m³';
 
-  // Group channels for organized selection (module-level reference)
-  const criteriaPollutants = CRITERIA_POLLUTANTS;
-  const meteorologyChannels = METEOROLOGY_CHANNELS;
-  const trafficChannels = TRAFFIC_CHANNELS;
+  const activeChannelNames = useMemo(
+    () => new Set((activeChannels || CANONICAL_CHANNELS).map(c => c.name)),
+    [activeChannels]
+  );
+  const criteriaPollutants = useMemo(
+    () => CRITERIA_POLLUTANTS.filter(c => activeChannelNames.has(c.name)),
+    [activeChannelNames]
+  );
+  const meteorologyChannels = useMemo(
+    () => METEOROLOGY_CHANNELS.filter(c => activeChannelNames.has(c.name)),
+    [activeChannelNames]
+  );
+  const trafficChannels = useMemo(
+    () => TRAFFIC_CHANNELS.filter(c => activeChannelNames.has(c.name)),
+    [activeChannelNames]
+  );
+
+  useEffect(() => {
+    if (!isContextOpen || sampleError || selectedConfig === 'hk-v1.0-raw') {
+      setContextPayload(null);
+      return;
+    }
+    let alive = true;
+    setContextLoading(true);
+    setContextErr(null);
+    api.getSampleContext({
+      sampleIdx,
+      station: selectedStation,
+      configId: selectedConfig,
+      formatType: 'narrative',
+      includeMockEmbedding: true
+    })
+      .then(res => {
+        if (alive) setContextPayload(res);
+      })
+      .catch(err => {
+        if (alive) setContextErr(err?.message || 'Unable to load semantic context.');
+      })
+      .finally(() => {
+        if (alive) setContextLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [isContextOpen, sampleIdx, selectedStation, selectedConfig, sampleError]);
 
   // Format contextual date from sample timestamps (e.g. '17 Apr 2021')
   const rawFirstTimestamp = sampleData?.timestamps?.[0] || '';
@@ -280,7 +330,7 @@ export default function TrajectoryExplorerView({
                   Atmospheric Channels
                 </span>
                 <span className="text-[10px] text-slate-400 font-mono">
-                  13 Channels
+                  {activeChannelNames.size} Active ({selectedConfig})
                 </span>
               </div>
 
@@ -759,8 +809,45 @@ export default function TrajectoryExplorerView({
             <span className="text-slate-300 dark:text-zinc-700">·</span>
             <span>{formattedDate}</span>
             <span className="text-slate-300 dark:text-zinc-700">·</span>
-            <span>00:00–23:00</span>
+            <span>Asia/Hong_Kong (UTC+08:00)</span>
+            <span className="text-slate-300 dark:text-zinc-700">·</span>
+            <span className="font-mono text-indigo-600 dark:text-indigo-400 font-semibold">{selectedConfig}</span>
           </div>
+        </div>
+      )}
+
+      {sampleError && (
+        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <strong className="font-bold">
+              {sampleError.detail?.error_code === 'PURGED_BUFFER_WINDOW'
+                ? 'Purged Chronological Isolation Buffer Window: '
+                : 'Window Unavailable: '}
+            </strong>
+            <span>{sampleError.message}</span>
+          </div>
+          {sampleError.detail?.error_code === 'PURGED_BUFFER_WINDOW' && (
+            <div className="flex items-center gap-2 shrink-0">
+              {typeof sampleError.detail.nearest_retained_before === 'number' && (
+                <button
+                  type="button"
+                  onClick={() => setSampleIdx(sampleError.detail.nearest_retained_before)}
+                  className="px-2.5 py-1 rounded-lg bg-white dark:bg-zinc-800 border border-amber-400/50 font-mono font-semibold text-xs cursor-pointer"
+                >
+                  ← Window {sampleError.detail.nearest_retained_before + 1}
+                </button>
+              )}
+              {typeof sampleError.detail.nearest_retained_after === 'number' && (
+                <button
+                  type="button"
+                  onClick={() => setSampleIdx(sampleError.detail.nearest_retained_after)}
+                  className="px-2.5 py-1 rounded-lg bg-white dark:bg-zinc-800 border border-amber-400/50 font-mono font-semibold text-xs cursor-pointer"
+                >
+                  Window {sampleError.detail.nearest_retained_after + 1} →
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -859,7 +946,7 @@ export default function TrajectoryExplorerView({
                     content={<GlassmorphicTooltip isDark={isDark} unit={channelUnit} />} 
                   />
 
-                  {/* 1. Ground Truth Reference (Dashed baseline) */}
+                  {/* 1. Ground Truth Reference (Dashed baseline; connectNulls=false preserves missing gaps) */}
                   {visibleModels.groundTruth && (
                     <Line 
                       type="linear" 
@@ -868,6 +955,7 @@ export default function TrajectoryExplorerView({
                       strokeWidth={1.5} 
                       strokeDasharray="3 3" 
                       dot={false} 
+                      connectNulls={false}
                       name="Ground Truth" 
                       isAnimationActive={!prefersReducedMotion}
                       animationDuration={slideDirection === 'initial' ? 450 : 250}
@@ -943,6 +1031,55 @@ export default function TrajectoryExplorerView({
           );
         }}
       </ChartWidget>
+
+      {/* Leak-Free Semantic Context Preview (Phase 4B-R.5 / 4B-R.6 Contract) */}
+      {!isDashboard && (
+        <div className="bg-white dark:bg-zinc-900/95 p-4 rounded-2xl border border-slate-200/80 dark:border-zinc-800 shadow-2xs space-y-3 text-xs">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <span className="font-bold text-slate-900 dark:text-zinc-100">
+                Semantic Context & Mock Encoder Verification ({selectedConfig})
+              </span>
+              <span className="ml-2 text-[11px] text-slate-500 dark:text-zinc-400">
+                Server-side leak-free prompt (Real pretrained SLM: Not Verified)
+              </span>
+            </div>
+            <button
+              type="button"
+              disabled={selectedConfig === 'hk-v1.0-raw' || Boolean(sampleError)}
+              onClick={() => setIsContextOpen(prev => !prev)}
+              className="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 font-semibold border border-slate-200/80 dark:border-zinc-700 disabled:opacity-40 cursor-pointer"
+            >
+              {selectedConfig === 'hk-v1.0-raw'
+                ? 'Disabled on Raw Audit Config'
+                : isContextOpen
+                  ? 'Hide Context'
+                  : 'Inspect Window Context'}
+            </button>
+          </div>
+          {isContextOpen && (
+            <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-zinc-800">
+              {contextLoading && <div className="text-slate-500">Generating leak-free environmental context...</div>}
+              {contextErr && <div className="text-amber-600 dark:text-amber-400">{contextErr}</div>}
+              {contextPayload && (
+                <>
+                  <pre className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-800/70 border border-slate-200/70 dark:border-zinc-700/70 font-mono text-[11px] whitespace-pre-wrap text-slate-800 dark:text-zinc-200">
+                    {contextPayload.serialized_prompt}
+                  </pre>
+                  {contextPayload.mock_encoder_verification && (
+                    <div className="text-[11px] font-mono text-slate-500 dark:text-zinc-400 flex flex-wrap gap-3">
+                      <span>Mock Shape: [{contextPayload.mock_encoder_verification.embeddings_shape?.join(', ')}]</span>
+                      <span>is_mock: true</span>
+                      <span>pretrained_inference_verified: false</span>
+                      <span className="truncate">cache_key: {contextPayload.mock_encoder_verification.cache_key?.slice(0, 16)}…</span>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

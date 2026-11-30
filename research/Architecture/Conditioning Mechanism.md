@@ -1,5 +1,15 @@
 # Conditioning Mechanism: AdaLN & Cross-Attention
 
+> [!IMPORTANT]
+> **Phase 4B-R.6 Conditioning Granularity & Interface Reconciliation (`2026-11-29`):**
+> Upstream context encoding (`src/context/`) is reconciled with the future denoiser specification in [hk_architecture_contract_v1.json](../../configs/hk_architecture_contract_v1.json):
+> - **Primary Provisional Interface**: Station-level semantic context $\mathbf{Z}_{\text{station}} \in \mathbb{R}^{B \times 16 \times D_{\text{context}}}$ (`D_context = 128` provisional CPU-friendly default; `512` experimental alternative).
+> - **Explicit Experimental Alternatives**: Regional context $\mathbf{z}_{\text{regional}} \in \mathbb{R}^{B \times D_{\text{context}}}$ (`granularity="regional"`) and hierarchical station+regional conditioning (`granularity="hierarchical_station_plus_regional"`). Regional embeddings must **never** be silently broadcast to `[B, 16, D]` and labeled `station_level` (validated by `validate_conditioning_granularity()`).
+> - **Temporal Indexing & Fusion Rules (Planned for Phase 4C-1 / 4C-2 — Not Yet Implemented)**:
+>   1. *AdaLN / FiLM (Primary)*: $\mathbf{c}_{b,s} = \mathbf{W}_{\text{ctx}}\mathbf{z}_{\text{station},b,s} + \mathbf{e}_{k,b} \in \mathbb{R}^{B \times 16 \times d_{\text{cond}}}$, broadcast across time only via `unsqueeze(2)` $\to [B, 16, 1, d_{\text{model}}]$ to modulate $\mathbf{H} \in \mathbb{R}^{B \times 16 \times 24 \times d_{\text{model}}}$ while preserving exact station alignment $s \in \{0,\dots,15\}$.
+>   2. *Cross-Attention (Experimental)*: Station $s$ temporal queries $[B, 24, d_{\text{model}}]$ attend strictly to station $s$ token keys/values $[B, L, d_{\text{model}}]$.
+>   3. *Concatenation + $1\times 1$ Projection (Experimental)*: Expand `[B, 16, 1, D_context] -> [B, 16, 24, D_context]` and project jointly with numerical conditioning features.
+
 ---
 
 ## 1. Dual Conditioning Architecture

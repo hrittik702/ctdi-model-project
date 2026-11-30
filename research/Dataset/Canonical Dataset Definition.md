@@ -1,5 +1,15 @@
 # Canonical Dataset Definition
 
+> [!IMPORTANT]
+> **Phase 4B-R.4B Versioned Configuration & Spatial Contract Update (Decisions D01–D10):**
+> While the frozen storage files in `data/final/CTDI_AirPollution_TrainingDataset_v1.0/` hold `13` physical channels under `(N, 24, 13)` indexing (`418,992` active split windows / `420,496` calendar windows including purge buffers), all Phase 4C training and evaluation must consume the versioned contract in `configs/hong_kong_dataset_contract.json` via `src.dataset.HongKongSpatialTemporalDataset`:
+> - **`hk-b` (Default, Decision D01)**: `11` channels (`5` criteria pollutants + `6` ERA5 meteorology, `wind_speed` in `m/s` per D07), zero traffic archive dependency.
+> - **`hk-a` (Baseline, Decision D02)**: `5` target pollutant channels.
+> - **`hk-c` (Optional Traffic Ablation, Decision D03/D04)**: `13` channels applying runtime `/2.0` fix `hk-traffic-double-aggregation-fix-v1` across the `36` doubled month-boundary timestamps (`576` unique station-hours; harbour-tunnel proxy caveat D05).
+> - **`hk-c-local-mask-v1` (Experimental Variant, Decision D05)**: Masks the `5` stations `>10 km` from harbour tunnel links (`69, 70, 76, 78, 82`) as `NaN / mask=0`.
+> - **`hk-v1.0-raw` (Historical Audit View)**: Unmodified Dataset v1.0 view retained strictly for audit parity.
+> - **Canonical Batch Geometry (Decision D09)**: Synchronized `[B, 16, 24, C]` tensors (`train=18,385`, `val=3,913`, `test=3,889` groups) aligned to sorted `station_id = [66, 69..83]` and the `(16, 16)` Haversine distance matrix (`configs/hk_spatial_contract_v1.json`).
+
 ---
 
 ## 1. Mathematical Tensor Formulation

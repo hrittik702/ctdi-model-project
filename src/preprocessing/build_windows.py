@@ -9,6 +9,7 @@ Ensures zero station boundary crossing and prepares leakage-safe chronological s
 from pathlib import Path
 import json
 import time
+from typing import Optional
 import numpy as np
 import pandas as pd
 import pyarrow as pa
@@ -163,10 +164,19 @@ def audit_natural_missingness(df: pd.DataFrame) -> dict:
     }
 
 
-def construct_windows_and_masks(df: pd.DataFrame):
+def _rel_or_abs(path: Path) -> str:
+    return str(path.relative_to(PROJECT_ROOT)) if path.is_relative_to(PROJECT_ROOT) else str(path)
+
+
+def construct_windows_and_masks(df: pd.DataFrame, output_dir: Optional[Path] = None):
     """Phase 3.3 to 3.8: Build sliding windows, masks, metadata and export Parquet."""
     print("\n[Phase 3.3 - 3.6] Constructing 24-hour sliding windows & natural masks...")
     t0 = time.time()
+    out_dir = Path(output_dir) if output_dir is not None else OUT_DIR
+    out_windows_parquet = out_dir / "24h_windows.parquet"
+    out_masks_parquet = out_dir / "missingness_masks.parquet"
+    out_metadata_parquet = out_dir / "window_metadata.parquet"
+    out_summary_json = out_dir / "window_summary.json"
 
     # Pre-allocate containers
     meta_rows = []
@@ -264,26 +274,26 @@ def construct_windows_and_masks(df: pd.DataFrame):
         f"Total windows mismatch! Expected {EXPECTED_TOTAL_WINDOWS}, got {window_id_counter}"
     )
 
-    print(f"\n[Phase 3.8] Serializing output Parquet files to {OUT_DIR}...")
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    print(f"\n[Phase 3.8] Serializing output Parquet files to {out_dir}...")
+    out_dir.mkdir(parents=True, exist_ok=True)
 
     # 1. Window Metadata Parquet
     df_meta = pd.DataFrame(meta_rows)
-    df_meta.to_parquet(OUT_METADATA_PARQUET, index=False, engine="pyarrow", compression="snappy")
-    meta_size_mb = OUT_METADATA_PARQUET.stat().st_size / (1024 * 1024)
-    print(f"  Saved metadata: {OUT_METADATA_PARQUET} ({meta_size_mb:.2f} MB)")
+    df_meta.to_parquet(out_metadata_parquet, index=False, engine="pyarrow", compression="snappy")
+    meta_size_mb = out_metadata_parquet.stat().st_size / (1024 * 1024)
+    print(f"  Saved metadata: {out_metadata_parquet} ({meta_size_mb:.2f} MB)")
 
     # 2. 24h Windows Parquet
     win_table = pa.Table.from_pydict(windows_dict)
-    pq.write_table(win_table, OUT_WINDOWS_PARQUET, compression="snappy")
-    win_size_mb = OUT_WINDOWS_PARQUET.stat().st_size / (1024 * 1024)
-    print(f"  Saved windows:  {OUT_WINDOWS_PARQUET} ({win_size_mb:.2f} MB)")
+    pq.write_table(win_table, out_windows_parquet, compression="snappy")
+    win_size_mb = out_windows_parquet.stat().st_size / (1024 * 1024)
+    print(f"  Saved windows:  {out_windows_parquet} ({win_size_mb:.2f} MB)")
 
     # 3. Missingness Masks Parquet
     mask_table = pa.Table.from_pydict(masks_dict)
-    pq.write_table(mask_table, OUT_MASKS_PARQUET, compression="snappy")
-    mask_size_mb = OUT_MASKS_PARQUET.stat().st_size / (1024 * 1024)
-    print(f"  Saved masks:    {OUT_MASKS_PARQUET} ({mask_size_mb:.2f} MB)")
+    pq.write_table(mask_table, out_masks_parquet, compression="snappy")
+    mask_size_mb = out_masks_parquet.stat().st_size / (1024 * 1024)
+    print(f"  Saved masks:    {out_masks_parquet} ({mask_size_mb:.2f} MB)")
 
     # Compute summary statistics
     split_counts = df_meta["temporal_split"].value_counts().to_dict()
@@ -314,30 +324,37 @@ def construct_windows_and_masks(df: pd.DataFrame):
             "total_pollutant_cells_per_window": WINDOW_LENGTH * len(POLLUTANT_CHANNELS),
         },
         "artifacts": {
-            "windows_parquet": str(OUT_WINDOWS_PARQUET.relative_to(PROJECT_ROOT)),
+            "windows_parquet": _rel_or_abs(out_windows_parquet),
             "windows_parquet_size_mb": round(win_size_mb, 2),
-            "masks_parquet": str(OUT_MASKS_PARQUET.relative_to(PROJECT_ROOT)),
+            "masks_parquet": _rel_or_abs(out_masks_parquet),
             "masks_parquet_size_mb": round(mask_size_mb, 2),
-            "metadata_parquet": str(OUT_METADATA_PARQUET.relative_to(PROJECT_ROOT)),
+            "metadata_parquet": _rel_or_abs(out_metadata_parquet),
             "metadata_parquet_size_mb": round(meta_size_mb, 2),
         },
     }
 
-    with open(OUT_SUMMARY_JSON, "w") as f:
+    with open(out_summary_json, "w") as f:
         json.dump(summary, f, indent=2)
-    print(f"  Saved summary:  {OUT_SUMMARY_JSON}")
+    print(f"  Saved summary:  {out_summary_json}")
 
     return summary
 
 
-def run_phase_3():
+def run_phase_3(
+    input_path: Optional[Path] = None,
+    output_dir: Optional[Path] = None,
+):
     print("=" * 70)
     print("PHASE 3: 24-HOUR TEMPORAL WINDOWS & NATURAL MISSINGNESS MASKS")
     print("=" * 70)
 
+    resolved_input = Path(input_path) if input_path is not None else INPUT_ALIGNED_PATH
+    if not resolved_input.exists():
+        raise FileNotFoundError(f"Aligned hourly station dataset not found: {resolved_input}")
+
     # 1. Load input dataset
-    print(f"Loading aligned dataset from: {INPUT_ALIGNED_PATH}")
-    df = pd.read_parquet(INPUT_ALIGNED_PATH)
+    print(f"Loading aligned dataset from: {resolved_input}")
+    df = pd.read_parquet(resolved_input)
 
     # 2. Phase 3.1: Validate input dataset
     validate_input_dataset(df)
@@ -346,7 +363,7 @@ def run_phase_3():
     missing_audit = audit_natural_missingness(df)
 
     # 4. Phase 3.3 - 3.8: Construct and serialize windows, masks, metadata
-    summary = construct_windows_and_masks(df)
+    summary = construct_windows_and_masks(df, output_dir=output_dir)
 
     print("\n" + "=" * 70)
     print("PHASE 3 ARTIFACT GENERATION SUCCESSFUL")

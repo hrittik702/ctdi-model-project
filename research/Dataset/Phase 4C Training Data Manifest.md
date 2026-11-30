@@ -1,5 +1,9 @@
 # Phase 4C Training Data Manifest
 
+> [!IMPORTANT]
+> **Phase 4B-R.4B Reconciled Update (Decisions D01–D10):**
+> While `CTDI_AirPollution_TrainingDataset_v1.0` remains immutable on disk (`13` stored channels), the authoritative Phase 4C modeling contract defaults to **`hk-b`** (`11` channels: pollutants + ERA5 meteorology, zero traffic dependency) via `src/dataset/HongKongSpatialTemporalDataset` and `configs/hong_kong_dataset_contract.json`. Optional traffic ablation **`hk-c`** (`13` ch) applies runtime `hk-traffic-double-aggregation-fix-v1` (`/2.0` on 36 doubled month-boundary timestamps, shifting train `traffic_speed` mean/std from raw `62.0280 / 5.7545` to `61.9383 / 5.2141`, max `<= 77.91 km/h` in test). Total sliding windows across the 3-year calendar = **`420,496`** (`418,992` active + `1,504` purge buffer), NOT `419,496`. Canonical `wind_speed` unit = **`m/s`**.
+
 **Dataset Identity**: CTDI Air Pollution Training Dataset v1.0  
 **Version**: 1.0.0 (Frozen & Checksummed)  
 **Creation Date**: 2026-09-19  
@@ -47,7 +51,7 @@ To maintain maximum computational efficiency and eliminate Git repository bloat,
 - **Temporal Horizon**: 2019-01-01 00:00:00 to 2021-12-31 23:00:00 (3 continuous calendar years; 26,304 consecutive hours per station).
 - **Total Physical Station-Hours**: $26,304 \times 16 = 420,864$ station-hours.
 - **Window Formulation**: Sliding 24-hour temporal windows ($T = 24$) sampled with a step stride of 1 hour ($S = 1$).
-- **Total Windows Generated**: $420,864 - 16 \times (24 - 1) = 419,496$ windows across 16 stations.
+- **Total Windows Generated**: $420,864 - 16 \times (24 - 1) = 420,496$ windows across 16 stations ($418,992$ active split windows + $1,504$ purged boundary windows).
 
 ### 2.3 Chronological Partitioning & Purged Buffers
 To completely eliminate temporal data leakage between partitions, 24-hour physical calendar buffers (plus 1-hour physical gap, yielding 25.0h total gap) were purged between splits:
@@ -59,7 +63,7 @@ To completely eliminate temporal data leakage between partitions, 24-hour physic
 | **Validation** | 2021-02-07 00:00:00 | 2021-07-20 23:00:00 | 62,608 | 14.89% | 2.96% | Hyperparameter tuning & early stopping |
 | *Purged Buffer 2* | 2021-07-20 01:00:00 | 2021-07-22 22:00:00 | 752 | 0.18% | 3.71% | *Discarded to prevent leakage* |
 | **Test** | 2021-07-22 00:00:00 | 2021-12-31 23:00:00 | 62,224 | 14.80% | 2.75% | Final benchmark evaluation |
-| **Total** | **2019-01-01 00:00:00** | **2021-12-31 23:00:00** | **419,496** | **100.00%** | **2.66%** | Complete Frozen Corpus |
+| **Total** | **2019-01-01 00:00:00** | **2021-12-31 23:00:00** | **420,496** | **100.00%** | **2.66%** | Complete Calendar Corpus (418,992 active + 1,504 buffer) |
 
 ---
 

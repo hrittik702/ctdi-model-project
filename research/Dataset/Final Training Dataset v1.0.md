@@ -1,5 +1,14 @@
 # Final Training Dataset v1.0 Specification
 
+> [!IMPORTANT]
+> **Phase 4B-R.4B Canonical Dataset Contract Update (Decisions D01–D10):**
+> The frozen `CTDI_AirPollution_TrainingDataset_v1.0` files on disk remain **bit-for-bit untouched** (`46/46` `SHA256SUMS`, Decision D10). For all downstream Phase 4C modeling, use the canonical contract (`configs/hong_kong_dataset_contract.json`) and synchronized loader (`src/dataset/hk_dataset.HongKongSpatialTemporalDataset`):
+> - **Default Research Configuration (`D01`)**: **`hk-b`** (`11` channels: `5` pollutants + `6` ERA5 meteorology; zero traffic archive dependency).
+> - **Optional Traffic Config (`D03`/`D04`/`D05`)**: **`hk-c`** (`13` channels) applies `hk-traffic-double-aggregation-fix-v1` (`/2.0` on 36 doubled month-boundary timestamps / 576 unique station-hours; harbour-tunnel 6-link IDW proxy caveat) at runtime without mutating frozen files; **`hk-c-local-mask-v1`** masks remote stations (`>10 km`) as `NaN / mask=0`.
+> - **Temporal & Unit Policy (`D06`/`D07`)**: Exact **`0h` join** (`Asia/Hong_Kong`, revoking the 2026-09-14 blanket `+1h` rule) and canonical **`m/s`** `wind_speed` unit.
+> - **Synchronized Shape (`D09`)**: `[B, 16, 24, C]` sorted canonically by `station_id = [66, 69..83]` (`train=18,385`, `val=3,913`, `test=3,889` groups).
+> - **Corrected Overview Notebook**: See [hong_kong_dataset_overview_corrected.ipynb](Analysis/hong_kong_dataset_overview_corrected.ipynb) and [HK_DATASET_USAGE_GUIDE.md](HK_DATASET_USAGE_GUIDE.md).
+
 **Dataset Name**: `CTDI_AirPollution_TrainingDataset_v1.0`  
 **Package Path**: `data/final/CTDI_AirPollution_TrainingDataset_v1.0/`  
 **Version**: `1.0` (Frozen & Released)  
@@ -53,10 +62,10 @@ The channel ordering is immutable. Any permutation invalidates model weights and
 | **6** | `pressure` | $\text{hPa}$ | Meteorology (Exogenous) | ECMWF ERA5 | Complete ($100\%$ observed) |
 | **7** | `humidity` | $\%$ | Meteorology (Exogenous) | ECMWF ERA5 | Complete ($100\%$ observed) |
 | **8** | `rainfall` | $\text{mm}$ | Meteorology (Exogenous) | ECMWF ERA5 | Complete ($100\%$ observed) |
-| **9** | `wind_speed` | $\text{m}/\text{s}$ | Meteorology (Exogenous) | ECMWF ERA5 | Complete ($100\%$ observed) |
-| **10** | `wind_direction`| $\text{degrees}$ | Meteorology (Exogenous) | ECMWF ERA5 | Complete ($100\%$ observed, $[0, 360)$) |
-| **11** | `traffic_speed`| $\text{km}/\text{h}$ | Urban Mobility (Exogenous) | Transport Dept Speedmap | IDW $p=2$; Archive NaNs preserved |
-| **12** | `traffic_flow` | Ordinal $[0, 1]$ | Urban Mobility (Exogenous) | Transport Dept Speedmap | Congestion saturation score |
+| **9** | `wind_direction`| $\text{degrees}$ | Meteorology (Exogenous) | ECMWF ERA5 | Complete ($100\%$ observed, $[1, 360]$) |
+| **10** | `wind_speed` | $\text{m}/\text{s}$ | Meteorology (Exogenous) | ECMWF ERA5 | Complete ($100\%$ observed) |
+| **11** | `traffic_speed`| $\text{km}/\text{h}$ | Urban Mobility (Exogenous) | Transport Dept Speedmap | 6-link harbour IDW $p=2$; Archive NaNs preserved (see `hk-c` S02 fix) |
+| **12** | `traffic_congestion` | Ordinal $[0, 1]$ | Urban Mobility (Exogenous) | Transport Dept Speedmap | Congestion saturation score (`GOOD=0.0, AVERAGE=0.5, BAD=1.0`) |
 
 ---
 

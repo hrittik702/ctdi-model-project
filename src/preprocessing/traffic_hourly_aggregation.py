@@ -23,7 +23,8 @@ import json
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, Any, List
+from typing import Any, Dict, List, Tuple
+import numpy as np
 import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -69,6 +70,189 @@ def process_month(file_path: Path) -> pd.DataFrame:
     return agg
 
 
+def validate_unique_link_hours(df: pd.DataFrame) -> Dict[str, Any]:
+    """Validate that (link_id, hourly_timestamp) keys are strictly unique."""
+    if df.empty:
+        return {"total_rows": 0, "unique_keys": 0, "duplicate_key_rows": 0}
+    ts_col = "hourly_timestamp" if "hourly_timestamp" in df.columns else "timestamp"
+    dup_mask = df.duplicated(subset=["link_id", ts_col], keep=False)
+    dup_rows = int(dup_mask.sum())
+    if dup_rows > 0:
+        sample = (
+            df.loc[dup_mask, ["link_id", ts_col]]
+            .drop_duplicates()
+            .head(5)
+            .to_dict(orient="records")
+        )
+        raise ValueError(
+            f"Duplicate (link_id, {ts_col}) keys detected before spatial mapping: "
+            f"{dup_rows} conflicting rows (sample={sample})."
+        )
+    return {
+        "total_rows": int(len(df)),
+        "unique_keys": int(len(df)),
+        "duplicate_key_rows": 0,
+    }
+
+
+def _weighted_channel_mean(values: np.ndarray, counts: np.ndarray) -> float:
+    """Compute observation-weighted mean over finite entries without fabricating missing counts."""
+    finite_val = np.isfinite(values)
+    if not np.any(finite_val):
+        return float("nan")
+    valid_cnt = np.isfinite(counts) & (counts > 0)
+    if not np.all(valid_cnt[finite_val]):
+        raise ValueError("Cannot reconcile distinct duplicate observations without valid positive observation_count.")
+    w = counts[finite_val].astype(np.float64)
+    v = values[finite_val].astype(np.float64)
+    return float(np.sum(v * w) / np.sum(w))
+
+
+def _all_rows_equivalent(group: pd.DataFrame) -> bool:
+    """Return True if all duplicate rows in a link-hour group represent the identical aggregate."""
+    for col in ("traffic_speed_hourly", "traffic_congestion_hourly", "observation_count"):
+        if col not in group.columns:
+            continue
+        vals = group[col].to_numpy(dtype=np.float64)
+        nan_mask = np.isnan(vals)
+        if np.all(nan_mask):
+            continue
+        if np.any(nan_mask):
+            return False
+        if not np.allclose(vals, vals[0], rtol=0.0, atol=1e-4):
+            return False
+    return True
+
+
+def consolidate_monthly_link_hours(
+    df_concat: pd.DataFrame,
+    *,
+    allow_weighted_partial_merge: bool = True,
+) -> Tuple[pd.DataFrame, Dict[str, Any]]:
+    """Reconcile concatenated monthly link-hour tables to unique (link_id, hourly_timestamp) rows.
+
+    Reconciliation policy:
+    1. Non-overlapping keys pass through unmodified.
+    2. Identical duplicate aggregates collapse safely to one copy.
+    3. Distinct partial-hour aggregates with positive observation_count combine via
+       observation-weighted averaging when allow_weighted_partial_merge=True.
+    4. Conflicting duplicates without valid positive observation_count (or when weighted
+       merge is disabled) fail explicitly rather than fabricating counts.
+    """
+    expected_cols = [
+        "link_id",
+        "hourly_timestamp",
+        "traffic_speed_hourly",
+        "traffic_congestion_hourly",
+        "observation_count",
+        "coverage_pct",
+        "is_sufficient_observations",
+    ]
+    if df_concat.empty:
+        empty_df = pd.DataFrame(columns=expected_cols)
+        return empty_df, {
+            "input_rows": 0,
+            "output_rows": 0,
+            "duplicate_keys_count": 0,
+            "identical_duplicate_keys": 0,
+            "identical_rows_removed": 0,
+            "weighted_merged_keys": 0,
+            "excess_count_ambiguity_keys": 0,
+        }
+
+    df = df_concat.copy()
+    df["link_id"] = df["link_id"].astype(str).str.strip()
+    df["hourly_timestamp"] = df["hourly_timestamp"].astype(str).str.strip()
+
+    key_counts = df.groupby(["link_id", "hourly_timestamp"], sort=False)["link_id"].transform("size")
+    single_df = df[key_counts == 1].copy()
+    dup_df = df[key_counts > 1].copy()
+
+    ident_keys = 0
+    ident_removed = 0
+    weighted_keys = 0
+    excess_count_keys = 0
+    reconciled_rows: List[Dict[str, Any]] = []
+
+    if not dup_df.empty:
+        has_counts = "observation_count" in dup_df.columns
+        for (lid, ts), grp in dup_df.groupby(["link_id", "hourly_timestamp"], sort=True):
+            if _all_rows_equivalent(grp):
+                ident_keys += 1
+                ident_removed += len(grp) - 1
+                reconciled_rows.append(grp.iloc[0].to_dict())
+                continue
+
+            if not allow_weighted_partial_merge:
+                raise ValueError(
+                    f"Conflicting duplicate traffic records for ({lid}, {ts}) with weighted merge disabled."
+                )
+            if not has_counts:
+                raise ValueError(
+                    f"Conflicting duplicate traffic records for ({lid}, {ts}) cannot be reconciled: "
+                    f"missing 'observation_count' column."
+                )
+
+            counts = grp["observation_count"].to_numpy(dtype=np.float64)
+            spd_vals = grp["traffic_speed_hourly"].to_numpy(dtype=np.float64)
+            cng_vals = grp["traffic_congestion_hourly"].to_numpy(dtype=np.float64)
+
+            if np.any(~np.isfinite(counts) | (counts <= 0)):
+                # Only permit 0-count rows if ALL values on that row are NaN
+                has_finite_val = np.isfinite(spd_vals) | np.isfinite(cng_vals)
+                bad_row = has_finite_val & (~np.isfinite(counts) | (counts <= 0))
+                if np.any(bad_row):
+                    raise ValueError(
+                        f"Conflicting duplicate traffic records for ({lid}, {ts}) lack valid positive "
+                        f"observation_count ({counts.tolist()}); refusing to fabricate counts."
+                    )
+
+            spd_mean = _weighted_channel_mean(spd_vals, counts)
+            cng_mean = _weighted_channel_mean(cng_vals, counts)
+            total_count = int(np.nansum(counts[counts > 0])) if np.any(counts > 0) else 0
+            if total_count > 35:
+                excess_count_keys += 1
+            cov_pct = float(round(min(total_count / 30.0 * 100.0, 100.0), 1))
+            weighted_keys += 1
+
+            reconciled_rows.append({
+                "link_id": lid,
+                "hourly_timestamp": ts,
+                "traffic_speed_hourly": round(spd_mean, 2) if np.isfinite(spd_mean) else np.nan,
+                "traffic_congestion_hourly": round(cng_mean, 4) if np.isfinite(cng_mean) else np.nan,
+                "observation_count": total_count,
+                "coverage_pct": cov_pct,
+                "is_sufficient_observations": bool(total_count >= 10),
+            })
+
+    reconciled_df = pd.DataFrame(reconciled_rows) if reconciled_rows else pd.DataFrame(columns=df.columns)
+    parts = [p for p in (single_df, reconciled_df) if not p.empty]
+    combined = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=df.columns)
+
+    combined["traffic_speed_hourly"] = combined["traffic_speed_hourly"].astype("float32")
+    combined["traffic_congestion_hourly"] = combined["traffic_congestion_hourly"].astype("float32")
+    if "observation_count" in combined.columns:
+        combined["observation_count"] = combined["observation_count"].fillna(0).astype("int16")
+    if "coverage_pct" in combined.columns:
+        combined["coverage_pct"] = combined["coverage_pct"].fillna(0.0).astype("float32")
+    if "is_sufficient_observations" in combined.columns:
+        combined["is_sufficient_observations"] = combined["is_sufficient_observations"].fillna(False).astype(bool)
+
+    combined = combined.sort_values(["link_id", "hourly_timestamp"]).reset_index(drop=True)
+    validate_unique_link_hours(combined)
+
+    diagnostics = {
+        "input_rows": int(len(df_concat)),
+        "output_rows": int(len(combined)),
+        "duplicate_keys_count": int(ident_keys + weighted_keys),
+        "identical_duplicate_keys": int(ident_keys),
+        "identical_rows_removed": int(ident_removed),
+        "weighted_merged_keys": int(weighted_keys),
+        "excess_count_ambiguity_keys": int(excess_count_keys),
+    }
+    return combined, diagnostics
+
+
 def aggregate_complete_traffic_hourly() -> Dict[str, Any]:
     """Execute complete hourly aggregation across all 36 monthly traffic partitions."""
     print("=" * 80)
@@ -85,7 +269,6 @@ def aggregate_complete_traffic_hourly() -> Dict[str, Any]:
     t_start = time.time()
 
     all_monthly_aggs: List[pd.DataFrame] = []
-    total_raw_records = 0
 
     for idx, mf in enumerate(monthly_files, 1):
         t0 = time.time()
@@ -94,10 +277,10 @@ def aggregate_complete_traffic_hourly() -> Dict[str, Any]:
         all_monthly_aggs.append(agg_m)
         print(f"[{idx:02d}/36] Processed {mf.name:<32} -> {len(agg_m):>7,} link-hours ({elapsed:.2f}s)")
 
-    print(f"\nConcatenating {len(all_monthly_aggs)} monthly aggregations...")
-    df_all_hourly = pd.concat(all_monthly_aggs, ignore_index=True)
-    df_all_hourly["link_id"] = df_all_hourly["link_id"].astype(str)
-    df_all_hourly = df_all_hourly.sort_values(["link_id", "hourly_timestamp"]).reset_index(drop=True)
+    print(f"\nConcatenating and reconciling {len(all_monthly_aggs)} monthly aggregations...")
+    df_concat = pd.concat(all_monthly_aggs, ignore_index=True)
+    df_all_hourly, dedup_diag = consolidate_monthly_link_hours(df_concat)
+    print(f"Reconciliation summary: {dedup_diag}")
 
     total_time = time.time() - t_start
     print(f"Aggregation completed in {total_time:.2f}s.")
@@ -121,6 +304,7 @@ def aggregate_complete_traffic_hourly() -> Dict[str, Any]:
         "report_title": "Traffic Temporal Hourly Aggregation Summary",
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "input_partitions": len(monthly_files),
+        "deduplication_diagnostics": dedup_diag,
         "total_link_hour_rows": len(df_all_hourly),
         "unique_road_links": int(df_all_hourly["link_id"].nunique()),
         "unique_hourly_timestamps": int(df_all_hourly["hourly_timestamp"].nunique()),

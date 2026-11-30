@@ -1,5 +1,12 @@
 # Conditional Diffusion Model Formulation
 
+> [!IMPORTANT]
+> **Phase 4B-R.6 Specification & Scope Reconciliation (`2026-11-29`):**
+> - **Implementation Status**: **`PLANNED (Phase 4C-1 / Phase 4C-2)`** — no conditional diffusion module is implemented in `src/models/` yet.
+> - **5-Pollutant Diffusion State vs. `C`-Channel Conditioning**: Forward noise injection $\mathbf{x}_k$ and reverse generation operate **strictly on the 5 target criteria pollutants** (`PM2.5`, `PM10`, `NO2`, `SO2`, `O3`) of shape **`[B, 16, 24, 5]`** (normalized). Auxiliary meteorological (`hk-b`) and traffic (`hk-c`) channels enter exclusively through the observed conditioning stream `(x_observed, M_observed)` of shape `[B, 16, 24, C]` (`torch.where(M_observed > 0, x_norm, 0.0)` — never `x_0 * M` which propagates `NaN * 0 = NaN`).
+> - **Prediction Parameterization**: Both $\boldsymbol{\epsilon}$-prediction (CSDI/DDPM standard, default candidate) and direct $\hat{\mathbf{x}}_0$-prediction remain explicit Phase 4C-1 candidates documented in [hk_architecture_contract_v1.json](../../configs/hk_architecture_contract_v1.json); under $\boldsymbol{\epsilon}$-prediction, $\hat{\mathbf{x}}_0 = (\mathbf{x}_k - \sqrt{1 - \bar{\alpha}_k}\hat{\boldsymbol{\epsilon}}_\theta)/\sqrt{\bar{\alpha}_k}$ is reconstructed analytically when physical-unit constraints are evaluated.
+> - **Mask Distinction**: At reverse sampling steps, observed pollutant entries (`M_observed[..., :5] == 1`) are clamped/conditioned, while missing entries (`M_inference_needed = NOT M_observed[..., :5]`, comprising both controlled `M_target` and naturally missing slots) are generated; however, supervised training loss and benchmark metrics evaluate **strictly on `M_target == 1`** (never on naturally missing positions where `M_natural == 0`).
+
 ---
 
 ## 1. Denoising Diffusion Probabilistic Model (DDPM)

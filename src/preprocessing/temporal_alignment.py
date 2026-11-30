@@ -12,6 +12,7 @@ Strict Scope & Invariance Rules:
 """
 
 from pathlib import Path
+from typing import Optional
 import pandas as pd
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -34,20 +35,33 @@ EXPECTED_AQ_NANS = {
 }
 
 
-def align_air_and_meteorology() -> pd.DataFrame:
+def align_air_and_meteorology(
+    aq_path: Optional[Path] = None,
+    met_path: Optional[Path] = None,
+    output_path: Optional[Path] = None,
+) -> pd.DataFrame:
     """Execute Phase 2.1 temporal alignment between air quality and meteorology."""
     print("=" * 80)
     print("PHASE 2.1: TEMPORAL ALIGNMENT (AIR QUALITY + METEOROLOGY)")
     print("=" * 80)
 
-    ALIGNED_DIR.mkdir(parents=True, exist_ok=True)
+    resolved_aq_path = Path(aq_path) if aq_path is not None else INTERIM_AQ_PATH
+    resolved_met_path = Path(met_path) if met_path is not None else INTERIM_MET_PATH
+    resolved_output_path = Path(output_path) if output_path is not None else OUTPUT_ALIGNED_AIR_MET
 
-    print(f"Loading Air Quality from: {INTERIM_AQ_PATH}")
-    df_aq = pd.read_parquet(INTERIM_AQ_PATH)
+    if not resolved_aq_path.exists():
+        raise FileNotFoundError(f"Cleaned air quality parquet not found: {resolved_aq_path}")
+    if not resolved_met_path.exists():
+        raise FileNotFoundError(f"Cleaned meteorology parquet not found: {resolved_met_path}")
+
+    resolved_output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    print(f"Loading Air Quality from: {resolved_aq_path}")
+    df_aq = pd.read_parquet(resolved_aq_path)
     print(f"  AQ loaded: {len(df_aq):,} rows, {len(df_aq.columns)} columns")
 
-    print(f"Loading Meteorology from: {INTERIM_MET_PATH}")
-    df_met = pd.read_parquet(INTERIM_MET_PATH)
+    print(f"Loading Meteorology from: {resolved_met_path}")
+    df_met = pd.read_parquet(resolved_met_path)
     print(f"  Met loaded: {len(df_met):,} rows, {len(df_met.columns)} columns")
 
     # 1. Structural assertions
@@ -106,8 +120,8 @@ def align_air_and_meteorology() -> pd.DataFrame:
     df_merged = df_merged[ordered_cols]
 
     # Save output
-    df_merged.to_parquet(OUTPUT_ALIGNED_AIR_MET, index=False, engine="pyarrow", compression="snappy")
-    print(f"\nSaved aligned Air Quality + Meteorology dataset to: {OUTPUT_ALIGNED_AIR_MET}")
+    df_merged.to_parquet(resolved_output_path, index=False, engine="pyarrow", compression="snappy")
+    print(f"\nSaved aligned Air Quality + Meteorology dataset to: {resolved_output_path}")
     print(f"  Shape: {df_merged.shape}")
     print(f"  Total Rows: {len(df_merged):,}")
     print(f"  Columns: {df_merged.columns.tolist()}")

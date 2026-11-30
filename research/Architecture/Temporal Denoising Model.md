@@ -1,5 +1,10 @@
 # Temporal Model: Transformer Denoising Blocks
 
+> [!NOTE]
+> **Phase 4B-R.6 Temporal Block Specification Update (`2026-11-29`):**
+> - **Implementation Status**: **`PLANNED` for Phase 4C-0 (HK CTDI) and Phase 4C-1 (Conditional Diffusion)** — not yet implemented in `src/models/`.
+> - **Provisional Dimension Contract**: Per [hk_architecture_contract_v1.json](../../configs/hk_architecture_contract_v1.json), the provisional CPU-friendly engineering defaults are `d_model = 128`, `n_heads = 4`, `d_head = 32` (`d_model // n_heads`), operating per station over $T = 24$ hourly tokens (`[B, 16, 24, d_model]`). These dimensions remain configurable hyperparameters rather than hardcoded constants.
+
 ---
 
 ## 1. 24-Hour Temporal Self-Attention

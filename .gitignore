@@ -10,6 +10,7 @@ env/
 # Data - Local Research Artifacts
 data/raw/
 data/interim/
+data/recovery/
 data/processed/
 data/canonical/
 *.zip

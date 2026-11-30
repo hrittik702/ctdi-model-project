@@ -162,8 +162,11 @@ function CustomOverviewTooltip({ active, payload, label, channelMap }) {
 
 export default function DataExplorerView({
   sampleData,
+  sampleError = null,
   sampleIdx = 0,
   pollutants = [],
+  activeChannelsList = CANONICAL_CHANNELS,
+  selectedConfig = 'hk-b',
   stationName = 'Central / Western',
   isDark = false,
   gridStroke = '#e2e8f0',
@@ -205,17 +208,54 @@ export default function DataExplorerView({
     return map;
   }, []);
 
+  const configChannelSet = useMemo(
+    () => new Set((activeChannelsList || CANONICAL_CHANNELS).map(c => c.name)),
+    [activeChannelsList]
+  );
+  const configChannelGroups = useMemo(() => {
+    const groups = [
+      {
+        id: 'criteria',
+        label: 'Pollutants',
+        channels: POLLUTANT_CHANNELS.map(c => c.name).filter(n => configChannelSet.has(n)),
+        desc: 'Criteria Atmospheric Pollutants (µg/m³)'
+      },
+      {
+        id: 'meteorology',
+        label: 'Meteorology',
+        channels: METEOROLOGY_CHANNELS.map(c => c.name).filter(n => configChannelSet.has(n)),
+        desc: 'Surface Weather & ERA5 Physical Covariates'
+      },
+      {
+        id: 'traffic',
+        label: 'Traffic Proxy',
+        channels: TRAFFIC_CHANNELS.map(c => c.name).filter(n => configChannelSet.has(n)),
+        desc: '6-Link Harbour-Tunnel IDW Proxy (hk-c)'
+      },
+      {
+        id: 'all',
+        label: 'Active Config',
+        channels: CANONICAL_CHANNELS.map(c => c.name).filter(n => configChannelSet.has(n)),
+        desc: `Active Configuration (${selectedConfig})`
+      }
+    ].filter(g => g.channels.length > 0);
+    return groups.map(g => ({ ...g, badge: String(g.channels.length) }));
+  }, [configChannelSet, selectedConfig]);
+
   // Determine currently displayed channels for table and chart
   const activeChannels = useMemo(() => {
-    if (customVisibleChannels) return customVisibleChannels;
-    const group = CHANNEL_GROUPS.find(g => g.id === activePreset) || CHANNEL_GROUPS[0];
+    if (customVisibleChannels) {
+      const validCustom = customVisibleChannels.filter(n => configChannelSet.has(n));
+      if (validCustom.length > 0) return validCustom;
+    }
+    const group = configChannelGroups.find(g => g.id === activePreset) || configChannelGroups[configChannelGroups.length - 1] || CHANNEL_GROUPS[0];
     return group.channels;
-  }, [activePreset, customVisibleChannels]);
+  }, [activePreset, customVisibleChannels, configChannelGroups, configChannelSet]);
 
   // Active group definition
   const activeGroup = useMemo(() => {
-    return CHANNEL_GROUPS.find(g => g.id === activePreset) || CHANNEL_GROUPS[0];
-  }, [activePreset]);
+    return configChannelGroups.find(g => g.id === activePreset) || configChannelGroups[configChannelGroups.length - 1] || CHANNEL_GROUPS[0];
+  }, [activePreset, configChannelGroups]);
 
   // Handle switching preset (resets custom column overrides and selected row)
   const handleSelectPreset = (presetId) => {
@@ -314,14 +354,15 @@ export default function DataExplorerView({
     });
   }, [hours, timestamps, activeChannels, sampleData, formattedDate]);
 
-  // Overall sequence observability across ALL 13 channels (Strictly Truthful)
+  // Overall sequence observability across active configuration channels (Strictly Truthful)
   const overallStats = useMemo(() => {
-    const totalChannels = CANONICAL_CHANNELS.length; // 13
-    const totalHours = hours.length; // 24
-    const totalCells = totalChannels * totalHours; // 312
+    const cfgChannels = activeChannelsList || CANONICAL_CHANNELS;
+    const totalChannels = cfgChannels.length;
+    const totalHours = hours.length;
+    const totalCells = totalChannels * totalHours;
     let totalObserved = 0;
 
-    CANONICAL_CHANNELS.forEach(ch => {
+    cfgChannels.forEach(ch => {
       const polObj = sampleData?.pollutants?.[ch.name];
       const mask = polObj?.observed_mask || [];
       const obsCount = mask.filter(m => m === 1).length;
@@ -329,7 +370,7 @@ export default function DataExplorerView({
     });
 
     const missingCells = totalCells - totalObserved;
-    const completenessPct = totalCells > 0 ? ((totalObserved / totalCells) * 100).toFixed(1) : '100.0';
+    const completenessPct = totalCells > 0 ? ((totalObserved / totalCells) * 100).toFixed(1) : '0.0';
 
     return {
       totalHours,
@@ -339,7 +380,7 @@ export default function DataExplorerView({
       missingCells,
       completenessPct
     };
-  }, [hours, sampleData]);
+  }, [hours, sampleData, activeChannelsList]);
 
   // Filter rows based on filterMode
   const filteredRows = useMemo(() => {
@@ -382,7 +423,8 @@ export default function DataExplorerView({
       `# CTDI Air Pollution Imputation Studio - 24-Hour Telemetry Export`,
       `# Station: ${stationName}`,
       `# Window Index: ${sampleIdx + 1} / 26281`,
-      `# Date Range: ${formattedDate} (00:00 to 23:00 UTC)`,
+      `# Date Range: ${formattedDate} (00:00 to 23:00 Asia/Hong_Kong UTC+08:00)`,
+      `# Configuration: ${selectedConfig}`,
       `# Generated: ${new Date().toISOString()}`,
       `# Channels: ${activeChannels.join(', ')}`
     ].join('\n');
@@ -427,10 +469,17 @@ export default function DataExplorerView({
           <span className="text-slate-300 dark:text-zinc-700">·</span>
           <span>00:00–23:00</span>
           <span className="ml-1 text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60">
-            Window {sampleIdx + 1} / 26,281
+            Window {sampleIdx + 1} / 26,281 · {selectedConfig}
           </span>
         </div>
       </div>
+
+      {sampleError && (
+        <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs">
+          <strong className="font-bold">Window Unavailable: </strong>
+          <span>{sampleError.message}</span>
+        </div>
+      )}
 
       {/* 2. Compact Sequence Summary (4 Truthful Derived Cards) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -513,7 +562,7 @@ export default function DataExplorerView({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
         {/* Left: Segmented Channel Group Selector */}
         <div className="inline-flex p-1 rounded-xl bg-slate-200/70 dark:bg-zinc-800/80 border border-slate-200/80 dark:border-zinc-700/60 text-xs select-none">
-          {CHANNEL_GROUPS.map(group => {
+          {configChannelGroups.map(group => {
             const isSelected = activePreset === group.id && !customVisibleChannels;
             return (
               <button

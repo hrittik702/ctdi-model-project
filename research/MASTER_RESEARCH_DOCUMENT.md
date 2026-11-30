@@ -1,11 +1,20 @@
 # Master Research Document
 
+> [!IMPORTANT]
+> **Phase 4B-R.1–4B-R.7 Recovery Closure & Canonical Hong Kong Contract Update (`2026-11-30` — Decisions D01–D12):**
+> Historical Sections below preserve original Phase 0–4A planning/logs verbatim for traceability (`682` Git-tracked raw files verified; historical `683` and `632 georeferenced links` notes superseded below), subject to the following verified reconciliations:
+> 1. **Primary Modeling Configuration (`D01`–`D05`)**: Default configuration is **`hk-b`** (`11` channels: `5` criteria pollutants + `6` ERA5 met, zero traffic dependency). **`hk-a`** (`5` ch) and **`hk-c`** (`13` ch with runtime `/2.0` fix `hk-traffic-double-aggregation-fix-v1` over `36` doubled month-boundary timestamps on the `6`-link Cross-Harbour tunnel IDW proxy) are retained; **`hk-c-local-mask-v1`** masks the `5` stations `>10 km` (`[69, 70, 76, 78, 82]`).
+> 2. **Canonical Wind Speed & Alignment (`D06`/`D07`)**: Native **`m/s`** in stored tensors and runtime normalization; exact **`0h` join** (`Asia/Hong_Kong`, revoking the 2026-09-14 blanket `+1h` rule).
+> 3. **Purge-Buffered Synchronized Contract (`D08`–`D10`)**: `train=18,385` / `val=3,913` / `test=3,889` synchronized `[B, 16, 24, C]` groups (`294,160 / 62,608 / 62,224` active windows + `1,504` purge buffer = `420,496` total windows), versioned under [`configs/hong_kong_dataset_contract.json`](../configs/hong_kong_dataset_contract.json) while frozen `CTDI_AirPollution_TrainingDataset_v1.0` (`46/46` SHA-256) remains untouched.
+> 4. **Context & SLM Infrastructure (`Phase 4B-R.5` / `4B-R.6`)**: Leak-free `EnvironmentalContextBuilder` (`Schema v2.1.0`, circular `R`-guarded wind with neutral heuristic labels, visible-value-bound cache keys) is versioned in [`configs/hk_context_contract_v1.json`](../configs/hk_context_contract_v1.json). `MockSLMContextEncoder` (`is_mock=True`) is for software testing only; `HuggingFaceSLMContextEncoder` (`local_files_only=True`, `torch.no_grad()` detached output) remains **`NOT VERIFIED`** for real pretrained inference (`0` local weights).
+> 5. **Architecture, Loss & Experimental Matrix (`Phase 4B-R.6` / `4B-R.7`)**: [`configs/hk_architecture_contract_v1.json`](../configs/hk_architecture_contract_v1.json) separates `[B, 16, 24, C]` observed conditioning from strictly **`[B, 16, 24, 5]`** 5-pollutant diffusion states/targets, sets provisional `d_context=128` (`512` alt) and `station_level [B, 16, D_context]` (`regional` alt), enforces Boolean `M_target` (`1 - M_eval` superseded), applies differentiable PyTorch `ReLU(-x_phys)^2` (`L_photo` disabled `lambda_photo = 0.0`), and defines the fair `E1`–`E10` matrix (`Phase 4C-0` READY; external 36-month traffic archive recovery deferred per `D11`; zero models trained yet).
+
 **Project Title**: Context-Aware Generative Imputation of Air Pollution Using SLM-Conditioned Diffusion  
 **Core Benchmark**: Yangwen Yu, Victor O. K. Li, Jacqueline C. K. Lam, Kelvin Chan, Qi Zhang, *"CTDI: CNN-Transformer-Based Spatial-Temporal Missing Air Pollution Data Imputation"*, **IEEE Transactions on Big Data**, vol. 11, no. 5, pp. 2442–2455, Sept.–Oct. 2025. DOI: [10.1109/TBDATA.2025.3533882](https://doi.org/10.1109/TBDATA.2025.3533882).  
-**Target Domain**: Hong Kong Special Administrative Region (16 air-quality stations × 26,304 hours × 13 channels; 2019-01-01 00:00 to 2021-12-31 23:00)  
+**Target Domain**: Hong Kong Special Administrative Region (16 air-quality stations × 26,304 hours; 2019-01-01 00:00 to 2021-12-31 23:00; canonical `hk-b` 11 channels default)<br>
 **Document Type**: Living Master Research Specification & Knowledge Base  
-**Current Date**: 2026-09-17  
-**Operational Status**: **`PHASE_2_ALIGNED_DATASET_READY`**
+**Last Amended**: 2026-11-30 (Phase 4B-R.7)<br>
+**Operational Status**: **`PHASE_4B_R7_RECOVERY_COMPLETE_READY_FOR_4C0`** *(historical body below dated 2026-09-17)*
 
 ---
 

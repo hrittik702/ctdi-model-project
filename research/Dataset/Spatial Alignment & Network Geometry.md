@@ -1,5 +1,11 @@
 # Spatial Alignment & Network Geometry
 
+> [!IMPORTANT]
+> **Phase 4B-R.4B Supersession & Spatial Contract Update (Decisions D04, D05, D09):**
+> 1. **6-Link Harbour Proxy Scope (`D05`)**: All `6` georeferenced links (`traffic-speed-info.csv`) lie on Cross-Harbour / Eastern / Western Harbour Crossing corridors (`1.32–4.62 km` from urban stations; `17.18–24.74 km` from remote stations `69, 70, 76, 78, 82`). Accordingly, default modeling configuration **`hk-b`** excludes traffic (`11` channels), **`hk-c`** retains the global harbour proxy as optional ablation, and **`hk-c-local-mask-v1`** explicitly masks remote stations (`>10 km`) to `NaN / mask=0`.
+> 2. **Month-Boundary Doubling Note (`D04`)**: Legacy Section 4 below reports raw unfixed speed range `[34.76, 154.54] km/h` (mean `62.23 km/h`), which contained `36` doubled timestamps (`576` unique station-hours) from duplicate month-boundary aggregation and unnormalized IDW weights. Fixed upstream (`src/preprocessing/traffic_hourly_aggregation.py`, `src/preprocessing/traffic_spatial_mapping.py`) and runtime **`hk-c`** (`hk-traffic-double-aggregation-fix-v1`, train mean `61.9383 km/h`, max `<= 77.91 km/h` in test).
+> 3. **Canonical `[16, 16]` Distance Matrix Contract (`D09`)**: Pairwise station Haversine distances are canonically indexed by ascending `station_id = [66, 69..83]` in `configs/hk_spatial_contract_v1.json` (never unsorted CSV row order).
+
 ---
 
 ## 1. Mathematical Inverse Distance Weighting (IDW) Formulation

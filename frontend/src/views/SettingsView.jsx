@@ -21,7 +21,9 @@ import {
 } from 'lucide-react';
 import SectionHeading from '../components/ui/SectionHeading';
 import { 
-  CANONICAL_CHANNELS 
+  CANONICAL_CHANNELS,
+  DATASET_CONFIGURATIONS,
+  SHA256SUMS_MANIFEST_DIGEST
 } from '../constants/datasetContract';
 
 export default function SettingsView({
@@ -29,6 +31,9 @@ export default function SettingsView({
   onToggleTheme,
   isSidebarCollapsed,
   onToggleSidebar,
+  selectedConfig = 'hk-b',
+  onSelectConfig,
+  metadata = null,
   onOpenModelModal,
   onNavigateToTab
 }) {
@@ -45,7 +50,7 @@ export default function SettingsView({
   ];
 
   const handleCopyManifestHash = () => {
-    const hash = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+    const hash = SHA256SUMS_MANIFEST_DIGEST;
     if (navigator.clipboard) {
       navigator.clipboard.writeText(hash);
     }
@@ -448,7 +453,7 @@ export default function SettingsView({
               </div>
               <div className="mt-2">
                 <div className="text-xl sm:text-2xl font-extrabold font-mono tracking-tight text-slate-900 dark:text-zinc-100">
-                  419,496
+                  420,496
                 </div>
                 <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
                   24h windows · 1h stride
@@ -638,7 +643,7 @@ export default function SettingsView({
                   <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-emerald-500/10 text-emerald-500 font-semibold">46 / 46 Files</span>
                 </div>
                 <div className="text-[11px] font-mono text-slate-400 dark:text-zinc-500 mt-0.5 truncate">
-                  manifest.json checksum: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+                  checksums/SHA256SUMS digest: {SHA256SUMS_MANIFEST_DIGEST}
                 </div>
               </div>
             </div>
@@ -707,51 +712,51 @@ export default function SettingsView({
           {/* Architecture Parameter Matrix */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-800/40 border border-slate-200/60 dark:border-zinc-800">
-              <div className="text-slate-400 dark:text-zinc-500 text-[10px] uppercase tracking-wider font-bold">Input Channels (F)</div>
-              <div className="text-base font-extrabold text-slate-900 dark:text-zinc-100 font-mono mt-1">13 Features</div>
-              <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">5 Criteria + 6 Met + 2 Traf</div>
+              <div className="text-slate-400 dark:text-zinc-500 text-[10px] uppercase tracking-wider font-bold">Default Input (hk-b)</div>
+              <div className="text-base font-extrabold text-slate-900 dark:text-zinc-100 font-mono mt-1">[B, 16, 24, 11]</div>
+              <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">5 Pollutants + 6 ERA5 Met</div>
             </div>
 
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-800/40 border border-slate-200/60 dark:border-zinc-800">
-              <div className="text-slate-400 dark:text-zinc-500 text-[10px] uppercase tracking-wider font-bold">Observation Tensor (2·F)</div>
-              <div className="text-base font-extrabold text-slate-900 dark:text-zinc-100 font-mono mt-1">26 Dims</div>
-              <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">Values + binary mask</div>
+              <div className="text-slate-400 dark:text-zinc-500 text-[10px] uppercase tracking-wider font-bold">Target Pollutants</div>
+              <div className="text-base font-extrabold text-slate-900 dark:text-zinc-100 font-mono mt-1">[B, 16, 24, 5]</div>
+              <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">PM2.5, PM10, NO2, SO2, O3</div>
             </div>
 
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-800/40 border border-slate-200/60 dark:border-zinc-800">
-              <div className="text-slate-400 dark:text-zinc-500 text-[10px] uppercase tracking-wider font-bold">Window Length (T)</div>
-              <div className="text-base font-extrabold text-slate-900 dark:text-zinc-100 font-mono mt-1">24 Hours</div>
-              <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">Consecutive hourly steps</div>
+              <div className="text-slate-400 dark:text-zinc-500 text-[10px] uppercase tracking-wider font-bold">Semantic Context (d_context)</div>
+              <div className="text-base font-extrabold text-slate-900 dark:text-zinc-100 font-mono mt-1">128 Provisional</div>
+              <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">[B, 16, 128] · 512 alt</div>
             </div>
 
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-800/40 border border-slate-200/60 dark:border-zinc-800">
-              <div className="text-slate-400 dark:text-zinc-500 text-[10px] uppercase tracking-wider font-bold">Latent Embedding (d_model)</div>
-              <div className="text-base font-extrabold text-slate-900 dark:text-zinc-100 font-mono mt-1">64</div>
-              <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">Dense projection dim</div>
+              <div className="text-slate-400 dark:text-zinc-500 text-[10px] uppercase tracking-wider font-bold">Denoiser Dim (d_model)</div>
+              <div className="text-base font-extrabold text-slate-900 dark:text-zinc-100 font-mono mt-1">128</div>
+              <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">4 heads · d_head = 32</div>
             </div>
 
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-800/40 border border-slate-200/60 dark:border-zinc-800">
-              <div className="text-slate-400 dark:text-zinc-500 text-[10px] uppercase tracking-wider font-bold">Multi-Head Attention</div>
-              <div className="text-base font-extrabold text-slate-900 dark:text-zinc-100 font-mono mt-1">4 Heads</div>
-              <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">16 dims per head</div>
+              <div className="text-slate-400 dark:text-zinc-500 text-[10px] uppercase tracking-wider font-bold">Native SLM (d_slm)</div>
+              <div className="text-base font-extrabold text-slate-900 dark:text-zinc-100 font-mono mt-1">Model-Dependent</div>
+              <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">896 reported (unverified)</div>
             </div>
 
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-800/40 border border-slate-200/60 dark:border-zinc-800">
-              <div className="text-slate-400 dark:text-zinc-500 text-[10px] uppercase tracking-wider font-bold">Encoder Depth</div>
-              <div className="text-base font-extrabold text-slate-900 dark:text-zinc-100 font-mono mt-1">2 Layers</div>
-              <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">Stacked Transformer blocks</div>
+              <div className="text-slate-400 dark:text-zinc-500 text-[10px] uppercase tracking-wider font-bold">Spatial Graph Prior</div>
+              <div className="text-base font-extrabold text-slate-900 dark:text-zinc-100 font-mono mt-1">[16, 16] km</div>
+              <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">Haversine distance matrix</div>
             </div>
 
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-800/40 border border-slate-200/60 dark:border-zinc-800">
-              <div className="text-slate-400 dark:text-zinc-500 text-[10px] uppercase tracking-wider font-bold">Loss Function</div>
-              <div className="text-sm font-extrabold text-slate-900 dark:text-zinc-100 font-mono mt-1">Masked L1</div>
-              <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">Withheld cells only</div>
+              <div className="text-slate-400 dark:text-zinc-500 text-[10px] uppercase tracking-wider font-bold">Physical Regularizer</div>
+              <div className="text-sm font-extrabold text-slate-900 dark:text-zinc-100 font-mono mt-1">ReLU(-x_phys)²</div>
+              <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">After inverse Z-score</div>
             </div>
 
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-800/40 border border-slate-200/60 dark:border-zinc-800">
-              <div className="text-slate-400 dark:text-zinc-500 text-[10px] uppercase tracking-wider font-bold">Positional Encoding</div>
-              <div className="text-sm font-extrabold text-slate-900 dark:text-zinc-100 font-mono mt-1">Sinusoidal</div>
-              <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">24h harmonic frequency</div>
+              <div className="text-slate-400 dark:text-zinc-500 text-[10px] uppercase tracking-wider font-bold">Implementation Status</div>
+              <div className="text-sm font-extrabold text-amber-600 dark:text-amber-400 font-mono mt-1">Phase 4C Pending</div>
+              <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">No models trained yet</div>
             </div>
           </div>
         </div>

@@ -1,5 +1,13 @@
 # Environmental Context Builder & SLM Encoder
 
+> [!WARNING]
+> **Phase 4B-R.5 Supersession Notice (`2026-11-29`):**
+> The conceptual pseudocode in Section 1 & Section 2 below (`Wind ... km/h`, unmasked `1/L` token average, unversioned 13-channel assumptions) is **superseded** by the verified implementation in `src/context/{contract,context_features,context_serializer,context_builder,slm_encoder}.py` and [hk_context_contract_v1.json](../../configs/hk_context_contract_v1.json):
+> - Canonical wind speed unit is **`m/s`** (not `km/h`), wind direction uses circular averaging with concentration `R`, and default feature configuration is **`hk-b`** (`11` channels, traffic excluded).
+> - Token pooling uses attention-mask-aware `mean`, padding-side-safe `last_token`, or `attention_pool`.
+> - `MockSLMContextEncoder` (`is_mock=True`) is strictly separated from `HuggingFaceSLMContextEncoder` (`local_files_only=True`, zero silent fallback; **real pretrained inference NOT VERIFIED locally due to absent local weights**).
+> - **Phase 4B-R.6 Dimension & Gradient Ownership Reconciliation (`2026-11-29`)**: Native SLM hidden size `d_slm` (model-dependent; `896` reported for `Qwen/Qwen2.5-0.5B`, unverified locally) is separated from projected context dimension `d_context` (**`128` provisional CPU-friendly default**; **`512` experimental alternative**; `use_projection=False` preserves native `d_slm`). `HuggingFaceSLMContextEncoder.encode_tokens()` executes frozen backbones under `torch.no_grad()` (not `torch.inference_mode()`) so detached `z_raw` tensors support standard PyTorch autograd through downstream trainable projection adapters (`encoder.projection`) in Phase 4C-2. Current deterministic projections are untrained test initializations, not trained semantic adapters.
+
 ---
 
 ## 1. Deterministic Context Synthesis

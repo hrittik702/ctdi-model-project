@@ -1,0 +1,47 @@
+# Phase 4B-R.7 — Dataset & Scientific Integrity Verification (`Steps D & E`)
+
+---
+
+## 1. Frozen Dataset v1.0 & Raw Data Integrity (`Step D`)
+
+Independent verification executed on `2026-11-30` against `data/final/CTDI_AirPollution_TrainingDataset_v1.0/` and `data/raw/`:
+
+1. **Cryptographic Checksum Manifest**:
+   - Command: `(cd data/final/CTDI_AirPollution_TrainingDataset_v1.0 && sha256sum -c checksums/SHA256SUMS)`
+   - Result: **`46 / 46` files verified `OK`** (`SHA256SUMS` manifest digest: `bed6e3412a7c0f1287d769c125a4bd774befccadfa28a47d609a4ef2eae6f6fc`).
+2. **Automated Package Validator (`src/dataset/validate_final_dataset.py`)**:
+   - Result: **`15 / 15` checks passed in `10.26s` (`100%` success)** — station IDs (`66–83`, `84`/`85` excluded), `13` canonical channels (`index 8 = rainfall`), Parquet $\leftrightarrow$ NPZ bit-for-bit parity, `25.0h` physical purge gaps, `1,335,723` split pollutant NaNs conserved (`+ 4,625` in buffers), target firewall across all `12` benchmark scenarios, train-only normalization (`294,528` station-hours), raw data immutability, and SHA-256 parity.
+3. **Raw Data Inventory & Explanation of Historical `683` vs. Actual `682` Files**:
+   - `verify_raw_manifest()` (`src/preprocessing/build_provenance.py`) verified **`682 / 682` tracked files** across both `data/interim/metadata/raw_data_sha256_manifest.json` and `data/recovery/phase-4b-r-3/interim/metadata/raw_data_sha256_manifest.json` (`missing=[]`, `modified=[]`, `unexpected=[]`, `source_manifest_mismatches=[]`).
+   - **Why `683` Was Historically Wrong**: `data/raw/` contains `682` Git-tracked files (`681` raw data/documentation files across `air_quality/`, `meteorology/`, `traffic/`, `spatial/` + `1` `data/raw/source_manifest.json`). Early Phase 1–4 prose wrote `683` because an initial `find data/raw -type f` ran while a temporary/rejected `ATC_TRAFFIC_DATA.zip` (`*.zip` is git-ignored in `.gitignore`) was still in `data/raw/traffic/` prior to exclusion.
+4. **Source Tensor Shapes, Keys, Dtypes & Exact Window Accounting**:
+   - `train/X_train.npz`: `keys=['X', 'station_id', 'window_id']`, `shape=(294160, 24, 13)`, `dtype=float32`
+   - `validation/X_val.npz`: `keys=['X', 'station_id', 'window_id']`, `shape=(62608, 24, 13)`, `dtype=float32`
+   - `test/X_test.npz`: `keys=['X', 'station_id', 'window_id']`, `shape=(62224, 24, 13)`, `dtype=float32`
+   - **Exact Window Arithmetic Verified**:
+     - `16` stations $\times$ `26,304` hourly timestamps (`2019-01-01 00:00` to `2021-12-31 23:00`, `1,096` days including leap year `2020`) = **`420,864` station-hour records**.
+     - Sliding `24`-hour windows (`stride = 1h`) per station: `26,304 - 24 + 1 = 26,281` windows/station $\times$ `16` stations = **`420,496` generated calendar windows** (`window_metadata.parquet` row count = `420,496`).
+     - Two `24`-hour isolation buffer days (`2021-02-06` and `2021-07-21`): any `24h` window intersecting a buffer day (`24 + 23 = 47` windows/station/boundary) is purged $\implies 2 \times 47 \times 16 =$ **`1,504` purged station windows** (`752` `buffer_train_val` + `752` `buffer_val_test`).
+     - Retained active windows: `420,496 - 1,504 =` **`418,992` retained windows** = `294,160` (`train`) + `62,608` (`val`) + `62,224` (`test`).
+   - *Important Reproducibility Distinction*: Passing `46/46` SHA-256 checksums proves **immutable preservation** of Frozen Dataset v1.0, whereas offline end-to-end regeneration from raw files is `100%` verified for the `11` non-traffic channels (`hk-b`), `12` test masks, and normalization statistics, and **intentionally partial** for the `2` traffic channels due to absent external 36-month TD Speedmap XML archives (`Decision D11`).
+
+---
+
+## 2. Independent Verification of Approved Scientific Decisions `D01`–`D12` (`Step E`)
+
+Zero byte-level drift occurred in any `4B-R.4B` contract (`hong_kong_dataset_contract.json`: `c2dcf011...`, `hk_spatial_contract_v1.json`: `2f9df9f1...`, `hk_normalization_stats_v1.json`: `64ad3db8...`, `hk_traffic_anomaly_timestamps_v1.json`: `8a0594c0...`), and neither `4B-R.5` nor `4B-R.6` reversed any approved decision.
+
+| Decision | Current Implementation | Independent Verification (`2026-11-30`) | Status | Remaining Limitation |
+| :---: | :--- | :--- | :---: | :--- |
+| **D01** (`hk-b` 11-ch default) | `DEFAULT_CONFIGURATION_ID = "hk-b"` across `src/dataset/configurations.py`, `src/context/contract.py`, `src/architecture/contract.py`, `api.py`, and `datasetContract.js`. | Instantiated `HongKongSpatialTemporalDataset()` with default args $\to$ `C=11` (`5` pollutants + `6` ERA5 met); verified in UI/API (`hk-b` default). | **VERIFIED** | Excludes traffic features by design (`E10` tests `hk-c`). |
+| **D02** (`hk-a` 5-ch baseline) | `build_configuration_registry()["hk-a"]` (`pm25, pm10, no2, so2, o3`). | Verified `C=5` numerical tensors and meteorology-free/traffic-free prompts. | **VERIFIED** | Pollutants-only baseline. |
+| **D03** (`hk-c` 13-ch optional ablation) | `build_configuration_registry()["hk-c"]` (`is_default=False`, applies `hk-traffic-double-aggregation-fix-v1`). | Verified `C=13` loading, corrected speed bounds `[34.76, 77.91] km/h`, and `E10` ablation placement. | **VERIFIED** | Non-local 6-link harbour proxy (`D05`). |
+| **D04** (Traffic dedup, IDW & runtime `/2.0` fix on `36` timestamps) | `consolidate_monthly_link_hours()` (`traffic_hourly_aggregation.py`), realized-weight IDW (`traffic_spatial_mapping.py`), and `apply_traffic_double_aggregation_fix()` (`transformations.py` + `hk_traffic_anomaly_timestamps_v1.json`). | Verified exact `36` anomaly timestamps (`576` unique station-hours), both `traffic_speed` & `traffic_congestion` corrected, idempotency guard (`RuntimeError` on repeat), and `0.0` change to `5` target pollutants. | **VERIFIED** | Runtime `/2.0` is an exact algebraic restoration of doubled sums for those `36` timestamps; full raw XML re-run deferred (`D11`). |
+| **D05** (Harbour-tunnel proxy & `hk-c-local-mask-v1`) | `apply_local_radius_traffic_mask()` masks `5` stations `>10 km` (`[69, 70, 76, 78, 82]`) to `NaN` / `M_natural = 0`; serializer labels traffic as `6-link harbour-tunnel IDW proxy, non-local`. | Verified on `TMN` (`station_id=76`, `24.74 km`): channels `11, 12` become `null`/`mask=0` in dataset, context, and `/api/samples/100?station=TMN&config_id=hk-c-local-mask-v1`. | **VERIFIED** | Does not reconstruct true street-canyon traffic (`626/632` links lacked public coordinates). |
+| **D06** (`0h` timestamp alignment & HKT semantics) | `TEMPORAL_ALIGNMENT_CONTRACT` (`join_shift_hours=0`, `Asia/Hong_Kong`), superseding `2026-09-14` `+1h` note; preceding-hour `[t-1h, t]` rainfall documented. | Verified `0h` timestamps across `window_metadata.parquet`, `src/context/context_features.py`, and `api.py` (`+08:00` ISO strings). | **VERIFIED** | Source-interval convention (`[t-1h, t]` vs instantaneous) remains inherent to EPD/ERA5. |
+| **D07** (`wind_speed` in `m/s`) | `EXPECTED_SOURCE_UNITS["wind_speed"] = "m/s"` across dataset, normalization, context Beaufort thresholds, `api.py`, and frontend. | Verified `.1f m/s` prompt serialization, `m/s` channel metadata, and physical bounds checks. | **VERIFIED** | Differs from Yu et al. Table I label (`km/h`), documented as verified ERA5 native unit. |
+| **D08** (External corrected notebook & `420,496` accounting) | Executed `hong_kong_dataset_overview_corrected.ipynb` + `HK_DATASET_USAGE_GUIDE.md` outside immutable `data/final/`; `420,496` / `418,992` / `1,504` reconciled in contracts, API, and UI. | Verified notebook file integrity and `420,496` counts across contracts, API, and browser UI. | **VERIFIED** | Frozen `data/final/.../overview.ipynb` retains historical double-denormalization bug (untouched to preserve SHA-256); 2 legacy `.md` files retain archived body lines under supersession banners. |
+| **D09** (Synchronized `[B, 16, 24, C]` loader & spatial contract) | `HongKongSpatialContract` (`[66, 69..83]`, `[16, 16]` Haversine) + `HongKongSpatialTemporalDataset` (`18,385 / 3,913 / 3,889` groups). | Independently recomputed Haversine matrix (`max_abs_diff = 1e-6 km`), verified all `26,187` groups across `train`/`val`/`test`, and verified `[B, 16, 24, 5]` target slices added in `4B-R.6`. | **VERIFIED** | Minor prose typo `[66, 67, ..., 83]` in `Spatial Model Prior.md:5` (code/JSON exact `[66, 69..83]`). |
+| **D10** (Immutable v1.0 + versioned `configs/*.json`) | `data/final/` untouched; `6` versioned contracts under `configs/` with SHA-256 cross-references. | `46/46` SHA-256 OK + `validate_hong_kong_dataset_contract()`, `validate_hk_context_contract()`, `validate_hk_architecture_contract()` all `valid=True`. | **VERIFIED** | None. |
+| **D11** (Defer bulk 36-month traffic archive recovery) | `pipeline.py` gates `phase1_1_extract_complete_traffic` behind `include_remote_traffic=True`; zero network traffic downloads. | Verified `0` `.zip` archives downloaded and `100%` offline operation of `hk-a`/`hk-b`/`hk-c`. | **VERIFIED (DEFERRED)** | Full raw-to-frozen traffic reproduction remains offline-unverified until archives are externally mounted. |
+| **D12** (Context in `4B-R.5`; models in `Phase 4C`) | `src/context/` recovered in `4B-R.5`/`4B-R.6`; `src/models/` & `src/evaluation/metrics.py` kept unimplemented prior to `Phase 4C-0`. | Verified `src/models/__init__.py` (`4` lines) and `metrics.py` (`NotImplementedError`). | **VERIFIED** | Models & metrics begin in `Phase 4C-0`. |

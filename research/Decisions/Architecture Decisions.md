@@ -89,3 +89,20 @@ Clean, modular layer architecture in PyTorch.
 
 ### Revisit Conditions
 None expected.
+
+---
+
+## Phase 4B-R.5 Context & Encoder Governance Reconciliation (`2026-11-29`)
+
+- **Context Input & Ablation Parity**: `src/context/` obeys the exact feature boundaries of `configs/hong_kong_dataset_contract.json` (`hk-b` 11-channel default, `hk-a` 5-channel pollution-only, `hk-c` 13-channel harbour-tunnel proxy, `hk-c-local-mask-v1` >10 km masked) via [hk_context_contract_v1.json](../../configs/hk_context_contract_v1.json). Semantic encoding never accesses excluded features or `target_physical`.
+- **Mock vs. Real SLM Status**: `MockSLMContextEncoder` (`is_mock=True`) is strictly for deterministic software verification. `HuggingFaceSLMContextEncoder` (`local_files_only=True`, zero silent fallback) remains **`NOT VERIFIED`** for actual pretrained SLM inference until trusted local model weights are provisioned.
+- **Hypothesis & Deferred Decisions**: Whether SLM semantic embeddings improve imputation over numerical meteorological/missingness conditioning remains an untested hypothesis for Phase 4C controlled ablations. Final conditioning dimension reconciliation (`d_diff = 128` vs `d_context = 512`) and `[B, 16, D]` vs `[B, D]` AdaLN wiring are deferred to **Phase 4B-R.6**.
+
+---
+
+## Phase 4B-R.6 Authoritative Architecture, Loss & Application Reconciliation (`2026-11-29`)
+
+- **Supersession of Decision A02 13-Channel Target State**: Decision A02's historical statement ("operating on 24-hour multi-modal window slices `[B, 16, 24, 13]`") is refined by [hk_architecture_contract_v1.json](../../configs/hk_architecture_contract_v1.json): numerical observation conditioning takes `(x_observed, M_observed)` of shape `[B, 16, 24, C]` (`C = 11` default under `hk-b`), while the diffusion state and supervised targets cover **strictly the 5 criteria pollutants `[B, 16, 24, 5]`** (`PM2.5`, `PM10`, `NO2`, `SO2`, `O3`).
+- **Provisional Embedding & Granularity Contract**: Distinct dimensions (`d_slm`, `d_context`, `d_model`, `d_head`, `d_num_context`, `d_cond`) are standardized with **provisional CPU-friendly defaults** `d_context = 128` (`512` retained as experimental alternative; native `d_slm` passthrough preserved) and **station-level `[B, 16, D_context]`** primary conditioning (`regional [B, D_context]` and `hierarchical_station_plus_regional` preserved as explicit experimental alternatives without silent broadcast mislabeling). Frozen SLM backbones run under `torch.no_grad()` returning detached tensors so gradients flow into trainable projection adapters in Phase 4C-2.
+- **Mask & Physical Loss Corrections**: Standardized Boolean masks (`M_natural`, `M_hide`, `M_observed = M_natural AND NOT M_hide`, `M_target = M_natural AND M_hide AND target_selector`) supersede `1 - M_eval`. Non-negativity regularization applies strictly after differentiable PyTorch inverse Z-score (`x_phys = x_norm * sigma + mu`, `mean(ReLU(-x_phys)^2)`). Universal daytime `NO2–O3` negative-correlation regularization (`L_photo`) is empirically invalidated (`35.8%` of HK daytime train windows exceed `-0.3`; `22.3%` have $r > 0$) and classified as **`heuristic_experimental_disabled_by_default`** (`lambda_photo = 0.0`).
+- **Truthful Application & Capability Gating**: FastAPI (`api.py`) enforces `SafeJSONResponse` (`NaN`/`+/-Inf` $\to$ `null`, `0.0` preserved), authoritative `window_metadata.parquet` lookup in `Asia/Hong_Kong` (`+08:00`) with HTTP `404` rejection of purged buffer windows, `/api/capabilities` discovery, and HTTP `501` gating on all unimplemented Phase 4C inference/benchmark endpoints.

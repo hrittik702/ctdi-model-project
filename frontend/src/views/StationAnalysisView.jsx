@@ -25,7 +25,11 @@ import {
   Cell 
 } from 'recharts';
 
-import { HONG_KONG_STATIONS, DATASET_METADATA } from '../constants/datasetContract';
+import {
+  HONG_KONG_STATIONS,
+  STATION_TRAIN_EMPIRICAL_MEANS,
+  STATION_MISSING_RATE_PCT
+} from '../constants/datasetContract';
 import SectionHeading from '../components/ui/SectionHeading';
 
 /**
@@ -51,9 +55,8 @@ const STATION_CONTEXT = {
 };
 
 /**
- * Statutory Hong Kong Air Quality Objectives (HKAQO) Benchmarks
- * Empirical baseline averages reflect genuine atmospheric chemistry:
- * Roadside stations exhibit elevated NO2 due to vehicular exhaust, while O3 is titrated down (NO + O3 -> NO2).
+ * Statutory Hong Kong Air Quality Objectives (HKAQO) Limits
+ * Station baselines are resolved dynamically from verified training-split observations per station.
  */
 const HKAQO_BENCHMARKS = [
   {
@@ -62,9 +65,7 @@ const HKAQO_BENCHMARKS = [
     unit: 'µg/m³',
     limit: 50,
     period: '24h Objective',
-    generalMean: 18.4,
-    roadsideMean: 24.2,
-    color: '#6366f1' // Indigo
+    color: '#6366f1'
   },
   {
     pollutant: 'PM10',
@@ -72,9 +73,7 @@ const HKAQO_BENCHMARKS = [
     unit: 'µg/m³',
     limit: 100,
     period: '24h Objective',
-    generalMean: 31.2,
-    roadsideMean: 39.8,
-    color: '#3b82f6' // Blue
+    color: '#3b82f6'
   },
   {
     pollutant: 'NO2',
@@ -82,9 +81,7 @@ const HKAQO_BENCHMARKS = [
     unit: 'µg/m³',
     limit: 100,
     period: '24h Objective',
-    generalMean: 39.5,
-    roadsideMean: 76.4,
-    color: '#f59e0b' // Amber
+    color: '#f59e0b'
   },
   {
     pollutant: 'SO2',
@@ -92,9 +89,7 @@ const HKAQO_BENCHMARKS = [
     unit: 'µg/m³',
     limit: 50,
     period: '24h Objective',
-    generalMean: 4.9,
-    roadsideMean: 5.6,
-    color: '#10b981' // Emerald
+    color: '#10b981'
   },
   {
     pollutant: 'O3',
@@ -102,9 +97,7 @@ const HKAQO_BENCHMARKS = [
     unit: 'µg/m³',
     limit: 160,
     period: '8h Objective',
-    generalMean: 51.5,
-    roadsideMean: 26.8,
-    color: '#8b5cf6' // Purple
+    color: '#8b5cf6'
   }
 ];
 
@@ -131,25 +124,40 @@ export default function StationAnalysisView({
 
   const isRoadside = currentStn.type === 'Roadside';
   const stationContextText = STATION_CONTEXT[currentStn.code] || 'Hong Kong EPD continuous air quality monitoring station.';
+  const stationMissingPct =
+    metadata?.station_code === currentStn.code && typeof metadata?.station_missing_rate_percent === 'number'
+      ? metadata.station_missing_rate_percent
+      : (currentStn?.missing_pollutant_pct ?? STATION_MISSING_RATE_PCT[currentStn.code] ?? 2.66);
+  const stationValidPct = (100 - stationMissingPct).toFixed(2);
 
-  // Construct chart data comparing station baseline with HKAQO regulatory limits
+  // Resolve verified per-station training-split empirical means (never invented)
   const complianceData = useMemo(() => {
+    const backendStationMeans =
+      metadata?.station_code === currentStn.code ? metadata?.station_empirical_means : null;
+    const contractMeans =
+      currentStn?.train_empirical_means || STATION_TRAIN_EMPIRICAL_MEANS[currentStn.code] || {};
+
     return HKAQO_BENCHMARKS.map(item => {
-      const empiricalBaseline = isRoadside ? item.roadsideMean : item.generalMean;
-      const marginPct = (((item.limit - empiricalBaseline) / item.limit) * 100).toFixed(1);
+      const rawMean = backendStationMeans?.[item.pollutant] ?? contractMeans?.[item.pollutant] ?? null;
+      const empiricalBaseline = typeof rawMean === 'number' && Number.isFinite(rawMean) ? rawMean : null;
+      const marginPct =
+        empiricalBaseline !== null
+          ? (((item.limit - empiricalBaseline) / item.limit) * 100).toFixed(1)
+          : null;
       return {
         pollutant: item.pollutant,
         fullName: item.name,
         unit: item.unit,
         baseline: empiricalBaseline,
+        baselineDisplay: empiricalBaseline !== null ? empiricalBaseline.toFixed(2) : 'Unavailable',
         limit: item.limit,
         period: item.period,
-        marginPct: Number(marginPct),
-        isCompliant: empiricalBaseline <= item.limit,
+        marginPct: marginPct !== null ? Number(marginPct) : null,
+        isCompliant: empiricalBaseline !== null ? empiricalBaseline <= item.limit : null,
         barColor: item.color
       };
     });
-  }, [isRoadside]);
+  }, [metadata, currentStn]);
 
   return (
     <div className="space-y-5 pb-12">
@@ -280,24 +288,24 @@ export default function StationAnalysisView({
               <Gauge className="w-3.5 h-3.5 text-emerald-500" />
             </div>
             <div className="text-base font-extrabold text-slate-900 dark:text-zinc-100 font-mono">
-              26,281 Windows
+              26,187 Active / 26,281 Total
             </div>
             <span className="text-[11px] text-slate-400 dark:text-zinc-500">
-              3,889 test benchmark slice
+              3,889 test · 94 purged buffer windows
             </span>
           </div>
 
           {/* Data Completeness */}
           <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-zinc-800/40 border border-slate-200/60 dark:border-zinc-800 space-y-1">
             <div className="flex items-center justify-between text-slate-400 dark:text-zinc-500">
-              <span className="font-medium">Historical Observability</span>
+              <span className="font-medium">Station Observability</span>
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
             </div>
             <div className="text-base font-extrabold text-emerald-600 dark:text-emerald-400 font-mono">
-              97.34% Valid
+              {stationValidPct}% Valid
             </div>
             <span className="text-[11px] text-slate-400 dark:text-zinc-500">
-              2.66% natural sensor dropouts
+              {stationMissingPct.toFixed(2)}% natural pollutant dropouts
             </span>
           </div>
         </div>
@@ -316,7 +324,7 @@ export default function StationAnalysisView({
               </span>
             </div>
             <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
-              Empirical baseline concentrations compared against Hong Kong Air Quality Objectives limits.
+              Verified {currentStn.name} ({currentStn.code}) training-split empirical means compared against Hong Kong Air Quality Objectives limits.
             </p>
           </div>
           <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-zinc-400">
@@ -359,9 +367,9 @@ export default function StationAnalysisView({
                       </div>
                       <p className="text-[11px] text-slate-500 dark:text-zinc-400">{d.fullName}</p>
                       <div className="flex items-center justify-between pt-1">
-                        <span className="text-slate-600 dark:text-zinc-300">Station Baseline:</span>
+                        <span className="text-slate-600 dark:text-zinc-300">Train Split Mean:</span>
                         <strong className="font-mono text-slate-900 dark:text-zinc-100 font-bold">
-                          {d.baseline} {d.unit}
+                          {d.baseline !== null ? `${d.baselineDisplay} ${d.unit}` : 'Unavailable'}
                         </strong>
                       </div>
                       <div className="flex items-center justify-between">
@@ -420,8 +428,8 @@ export default function StationAnalysisView({
                 {item.fullName}
               </div>
               <div className="pt-1.5 flex items-baseline justify-between border-t border-slate-200/50 dark:border-zinc-800">
-                <span className="text-[10px] text-slate-400">Baseline:</span>
-                <strong className="font-mono text-slate-800 dark:text-zinc-200 font-bold">{item.baseline}</strong>
+                <span className="text-[10px] text-slate-400">Train Mean:</span>
+                <strong className="font-mono text-slate-800 dark:text-zinc-200 font-bold">{item.baselineDisplay}</strong>
               </div>
               <div className="flex items-baseline justify-between">
                 <span className="text-[10px] text-slate-400">Limit:</span>
@@ -429,11 +437,17 @@ export default function StationAnalysisView({
               </div>
               <div className="pt-0.5">
                 <span className={`inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded ${
-                  item.isCompliant 
-                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300' 
-                    : 'bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300'
+                  item.isCompliant === null
+                    ? 'bg-slate-100 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400'
+                    : item.isCompliant
+                      ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300'
                 }`}>
-                  {item.isCompliant ? `Compliant (-${item.marginPct}%)` : `Exceeded (+${Math.abs(item.marginPct)}%)`}
+                  {item.isCompliant === null
+                    ? 'Unavailable'
+                    : item.isCompliant
+                      ? `Compliant (-${item.marginPct}%)`
+                      : `Exceeded (+${Math.abs(item.marginPct)}%)`}
                 </span>
               </div>
             </div>

@@ -1,5 +1,12 @@
 # Experimental Dataset Construction & Masking Protocol
 
+> [!IMPORTANT]
+> **Phase 4B-R.4B Reconciled Update (Decisions D01–D10):**
+> Frozen files in `CTDI_AirPollution_TrainingDataset_v1.0` stay immutable (`D10`), while modeling must use `HongKongSpatialTemporalDataset` and `configs/hong_kong_dataset_contract.json`:
+> - **Default Feature Set (`D01`)**: `hk-b` (`11` channels: `5` pollutants + `6` ERA5 met, `wind_speed` in `m/s`), `C=11` (not `13`).
+> - **Optional Traffic (`D03`/`D04`/`D05`)**: `hk-c` (`13` ch) applies `/2.0` fix `S02` (train `traffic_speed` mean `61.9383`, std `5.2141`, max test `<= 77.91` vs raw unfixed `62.0280 / 5.7545`, max `146.66`); `hk-c-local-mask-v1` masks stations `>10 km` to `NaN / mask=0`.
+> - **Synchronized Geometry (`D09`)**: `[B, 16, 24, C]` (`18,385 / 3,913 / 3,889` groups).
+
 **Project**: Context-Aware Generative Imputation of Air Pollution Data  
 **Direction**: SLM-Conditioned Diffusion for Spatio-Temporal Missing Data Imputation  
 **Benchmark Reference**: Yu et al., *"CTDI: CNN-Transformer-Based Spatial-Temporal Missing Air Pollution Data Imputation"*, IEEE Transactions on Big Data, 2025  
@@ -137,7 +144,7 @@ We formally establish the contractual boundaries for normalization to ensure str
 2. **Ablation Contract: Log1p Rainfall Standardization (`mode="log1p"`)**:
    - **Rationale**: Mitigates severe zero-inflated skewness of rainfall ($68.8\%$ zeros, skewness $+16.51 \to +2.54$).
    - **Forward Transform**:
-     $$x'_{\text{rain}} = \frac{\log(1 + \max(0, x_{\text{rain}})) - \mu_{\log}}{\sigma_{\log}} \quad (\mu_{\log} = 0.1118, \sigma_{\log} = 0.3807)$$
+     $$x'_{\text{rain}} = \frac{\log(1 + \max(0, x_{\text{rain}})) - \mu_{\log}}{\sigma_{\log}} \quad (\mu_{\log} = 0.1275, \sigma_{\log} = 0.3129)$$
      Non-rainfall channels $c \ne 8$ follow standard z-score normalization.
    - **Exact Inverse Transform**:
      $$x_{\text{rain}} = \max\left(0.0, \exp\left(x'_{\text{rain}} \cdot \sigma_{\log} + \mu_{\log}\right) - 1.0\right)$$

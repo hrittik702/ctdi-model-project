@@ -1,0 +1,306 @@
+{
+  "contract_name": "HongKongSemanticContextContract",
+  "context_schema_version": "2.1.0",
+  "serialization_template_version": "hk-semantic-v2.1",
+  "context_extractor_version": "2.1.0",
+  "source_dataset_contract": {
+    "path": "configs/hong_kong_dataset_contract.json",
+    "contract_version": "1.0.0",
+    "sha256": "c2dcf011ce16b0d0e4d8dcb63033d7be63c9837ac690a7621d43969e8f6cd71a",
+    "source_dataset_name": "CTDI_AirPollution_TrainingDataset_v1.0",
+    "source_dataset_version": "1.0.0"
+  },
+  "default_dataset_configuration": "hk-b",
+  "supported_dataset_configurations": {
+    "hk-a": {
+      "allowed_domains": [
+        "temporal",
+        "spatial",
+        "missingness",
+        "optional_observed_pollutants"
+      ],
+      "excluded_domains": [
+        "meteorological",
+        "traffic"
+      ],
+      "ablation_rule": "Never read meteorological or traffic covariates from underlying 13-channel storage."
+    },
+    "hk-b": {
+      "is_default": true,
+      "allowed_domains": [
+        "temporal",
+        "spatial",
+        "meteorological",
+        "missingness",
+        "optional_observed_pollutants"
+      ],
+      "excluded_domains": [
+        "traffic"
+      ],
+      "ablation_rule": "Default primary HK semantic context; excludes 6-link harbour traffic proxy."
+    },
+    "hk-c": {
+      "allowed_domains": [
+        "temporal",
+        "spatial",
+        "meteorological",
+        "traffic",
+        "missingness",
+        "optional_observed_pollutants"
+      ],
+      "excluded_domains": [],
+      "required_transformations": [
+        "hk-traffic-double-aggregation-fix-v1"
+      ],
+      "traffic_semantics": "Limited 6-link Cross-Harbour/Eastern/Western tunnel IDW proxy; never described as station-local street intensity."
+    },
+    "hk-c-local-mask-v1": {
+      "allowed_domains": [
+        "temporal",
+        "spatial",
+        "meteorological",
+        "traffic",
+        "missingness",
+        "optional_observed_pollutants"
+      ],
+      "excluded_domains": [],
+      "required_transformations": [
+        "hk-traffic-double-aggregation-fix-v1",
+        "hk-local-radius-traffic-mask-v1"
+      ],
+      "traffic_semantics": "Masks remote stations (>10 km: 69, 70, 76, 78, 82) as unavailable; covered stations remain 6-link harbour proxy."
+    }
+  },
+  "representation_policy": {
+    "primary_representation": "model_visible_physical",
+    "allowed_representations": [
+      "model_visible_physical",
+      "transformed_physical",
+      "normalized"
+    ],
+    "forbidden_representations": [
+      "target_physical",
+      "evaluation_ground_truth",
+      "unmasked_ground_truth",
+      "original_uncorrected_raw"
+    ],
+    "supported_inverse_normalization_modes": [
+      "z_score",
+      "log1p",
+      "min_max",
+      "robust"
+    ],
+    "physical_units": {
+      "pm25": "ug/m3",
+      "pm10": "ug/m3",
+      "no2": "ug/m3",
+      "so2": "ug/m3",
+      "o3": "ug/m3",
+      "pressure": "hPa",
+      "relative_humidity": "%",
+      "temperature": "degC",
+      "rainfall": "mm",
+      "wind_direction": "degrees",
+      "wind_speed": "m/s",
+      "traffic_speed": "km/h",
+      "traffic_congestion": "[0.0, 1.0]"
+    },
+    "thresholds": {
+      "intensely_cold_c": 8.0,
+      "cold_c": 12.0,
+      "cool_c": 18.0,
+      "mild_c": 24.0,
+      "warm_c": 28.0,
+      "hot_c": 33.0,
+      "very_dry_rh_pct": 40.0,
+      "dry_rh_pct": 60.0,
+      "comfortable_rh_pct": 80.0,
+      "humid_rh_pct": 90.0,
+      "measurable_rain_mm": 0.1,
+      "moderate_rain_hourly_mm": 5.0,
+      "moderate_rain_total_mm": 10.0,
+      "heavy_rain_hourly_mm": 15.0,
+      "heavy_rain_total_mm": 30.0,
+      "torrential_rain_hourly_mm": 30.0,
+      "torrential_rain_total_mm": 70.0,
+      "calm_direction_cutoff_ms": 0.5,
+      "calm_wind_ms": 1.5,
+      "light_breeze_ms": 3.4,
+      "moderate_breeze_ms": 8.0,
+      "fresh_wind_ms": 10.8,
+      "strong_wind_ms": 13.9,
+      "min_directional_resultant_length": 0.25,
+      "heavy_traffic_speed_kmh": 40.0,
+      "moderate_traffic_speed_kmh": 60.0,
+      "low_congestion_index": 0.1,
+      "moderate_congestion_index": 0.25
+    }
+  },
+  "circular_wind_policy": {
+    "direction_convention": "meteorological_coming_from_degrees_clockwise_from_true_north",
+    "range_degrees": [
+      0.0,
+      360.0
+    ],
+    "estimator": "unweighted_unit_vector_circular_mean_atan2_mean_sin_mean_cos",
+    "concentration_metric": "resultant_vector_length_R",
+    "degenerate_cutoff": 1e-06,
+    "ambiguous_concentration_threshold": 0.25,
+    "calm_speed_threshold_ms": 1.5,
+    "calm_direction_cutoff_ms": 0.5,
+    "missing_wind_rule": "Missing wind observations emit 'unavailable', never 'calm'."
+  },
+  "temporal_and_seasonal_policy": {
+    "canonical_timezone": "Asia/Hong_Kong",
+    "window_anchor_policy": "window_start_with_explicit_interval_boundary_flags",
+    "season_definition": "nh_meteorological_calendar_djf_mam_jja_son",
+    "season_months": {
+      "winter": [
+        12,
+        1,
+        2
+      ],
+      "spring": [
+        3,
+        4,
+        5
+      ],
+      "summer": [
+        6,
+        7,
+        8
+      ],
+      "autumn": [
+        9,
+        10,
+        11
+      ]
+    },
+    "conflict_handling": "Explicit calendar metadata conflicting with start_timestamp (or month=0) raises ValueError."
+  },
+  "missingness_policy": {
+    "mask_source": "model_observation_mask (1=observed_by_model, 0=unavailable_or_held_out)",
+    "contiguous_block_min_hours": 2,
+    "non_exclusive_descriptors": true,
+    "causal_attribution_prohibited": true,
+    "benchmark_scenario_labels_excluded_from_prompt": true
+  },
+  "supported_granularities": [
+    "station_window",
+    "synchronized_station",
+    "synchronized_regional"
+  ],
+  "serialization_policy": {
+    "language": "en",
+    "supported_formats": [
+      "narrative",
+      "key_value",
+      "json"
+    ],
+    "default_format": "narrative",
+    "default_include_observed_aq": false,
+    "max_token_budget": 512,
+    "deterministic": true
+  },
+  "leakage_prevention_policy": {
+    "adapter_strips": [
+      "target_physical",
+      "evaluation_mask",
+      "natural_observation_mask",
+      "benchmark_scenario"
+    ],
+    "hard_mask_wipe": "x_physical_visible[model_observation_mask == 0] = NaN prior to feature extraction",
+    "counterfactual_invariance_required": true
+  },
+  "encoder_infrastructure": {
+    "supported_backends": {
+      "mock_sha256": {
+        "class": "MockSLMContextEncoder",
+        "is_mock": true,
+        "deterministic_seed_default": 42,
+        "scientific_status": "VERIFIED_FOR_SOFTWARE_TESTING_ONLY"
+      },
+      "huggingface_pretrained": {
+        "class": "HuggingFaceSLMContextEncoder",
+        "is_mock": false,
+        "default_candidate_model": "Qwen/Qwen2.5-0.5B",
+        "local_files_only_default": true,
+        "trust_remote_code_default": false,
+        "silent_fallback_to_mock": false,
+        "local_pretrained_weights_present": false,
+        "pretrained_inference_status": "NOT_VERIFIED_NO_LOCAL_WEIGHTS"
+      }
+    },
+    "pooling_strategies": [
+      "mean",
+      "last_token",
+      "attention_pool"
+    ],
+    "default_pooling_strategy": "mean",
+    "default_max_length": 512,
+    "dimension_status": {
+      "candidate_native_d_slm": {
+        "Qwen/Qwen2.5-0.5B": 896,
+        "Qwen/Qwen2.5-1.5B": 1536,
+        "meta-llama/Llama-3.2-1B": 2048,
+        "microsoft/Phi-3-mini-4k-instruct": 3072
+      },
+      "provisional_default_d_context": 128,
+      "experimental_alternative_d_context": 512,
+      "native_embedding_passthrough_supported": true,
+      "final_conditioning_dimension_decision": "PROVISIONAL_DEFAULT_128_EXPERIMENTAL_512_RECONCILED_IN_PHASE_4B_R6"
+    }
+  },
+  "semantic_attribution_policy": {
+    "wind_sector_descriptions": "neutral_directional_sector_primary",
+    "monsoon_regime_labels": "explicitly_marked_heuristic_climatology_unverified_air_mass_source",
+    "prohibited_unverified_claims": [
+      "clean oceanic air",
+      "regional inland air",
+      "regional inland pollution",
+      "sensor failure",
+      "power outage"
+    ]
+  },
+  "caching_policy": {
+    "precompute_full_dataset_in_phase_4b_r5": false,
+    "precompute_full_dataset_in_phase_4b_r6": false,
+    "window_id_only_caching": "PROHIBITED",
+    "mask_only_without_visible_values_caching": "PROHIBITED_FOR_MUTABLE_OBSERVATIONS",
+    "required_key_fields": [
+      "dataset_version",
+      "window_start",
+      "window_end",
+      "station_ids",
+      "config_id",
+      "applied_transformations",
+      "source_representation",
+      "granularity",
+      "mask_sha256",
+      "visible_values_sha256",
+      "prompt_sha256",
+      "station_metadata_sha256",
+      "format_type",
+      "include_observed_aq",
+      "schema_version",
+      "extractor_version",
+      "template_version",
+      "encoder_backend",
+      "encoder_model_id",
+      "encoder_revision",
+      "pooling_strategy",
+      "max_length",
+      "native_embedding_dim",
+      "output_dim",
+      "use_projection",
+      "projection_seed",
+      "projection_digest"
+    ]
+  },
+  "known_limitations": [
+    "No local pretrained SLM weights exist in the workspace; actual HuggingFace pretrained SLM inference remains NOT VERIFIED.",
+    "Empirical benefit of semantic SLM conditioning over numerical conditioning has not yet been tested and requires Phase 4C controlled ablations.",
+    "d_context=128 and station-level [B, 16, D_context] conditioning are provisional engineering defaults subject to Phase 4C experimental validation against 512 and regional alternatives.",
+    "Traffic context in hk-c reflects a 6-link harbour-tunnel proxy rather than station-local road monitoring."
+  ]
+}

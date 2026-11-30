@@ -5,6 +5,7 @@ canonical 13-channel representation across 16 stations and 26,304 hours (420,864
 Strictly preserves natural pollutant missingness and ensures immutability of raw data.
 """
 
+import sys
 from pathlib import Path
 import json
 import numpy as np

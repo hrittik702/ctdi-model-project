@@ -63,22 +63,21 @@ import ProjectIcon from '../components/ui/ProjectIcon';
 import InfoTooltip from '../components/ui/InfoTooltip';
 
 const MODEL_COLORS = {
-  ctdi_cnn_transformer: '#6366f1', // Indigo (Canonical CTDI)
-  delhi_ctdi_original: '#6366f1',  // Indigo (Legacy)
-  ctdi_transformer: '#6366f1',     // Indigo
-  delhi_ctdi_keras: '#ec4899',     // Pink / Rose
-  ctdi_keras: '#ec4899',           // Pink
-  linear_interpolation: '#f59e0b', // Amber
-  knn: '#06b6d4',                  // Cyan
-  mean_imputer: '#94a3b8',         // Slate
-  simple_mlp: '#10b981',           // Emerald
-  ctdi_improved_v2: '#8b5cf6',     // Violet
-  slm_diffusion: '#14b8a6'         // Teal
+  hk_ctdi_spatial_temporal: '#6366f1',
+  ctdi_cnn_transformer: '#6366f1',
+  hk_diffusion_slm: '#14b8a6',
+  hk_diffusion_numerical: '#8b5cf6',
+  linear_interpolation: '#f59e0b',
+  spatial_knn_imputer: '#06b6d4',
+  knn: '#06b6d4',
+  mean_imputer: '#94a3b8',
+  simple_mlp: '#10b981'
 };
 
 const POLLUTANTS = ['PM2.5', 'PM10', 'NO2', 'SO2', 'O3'];
 
 export default function ModelComparisonLabView({
+  capabilities = null,
   isDark = false,
   gridStroke = '#334155',
   axisStroke = '#94a3b8'
@@ -88,12 +87,8 @@ export default function ModelComparisonLabView({
   const [selectedCity, setSelectedCity] = useState('Hong Kong');
   const [datasets, setDatasets] = useState([]);
   const [registeredModels, setRegisteredModels] = useState([]);
-  const [selectedDataset, setSelectedDataset] = useState('hk_epd_test_benchmark');
-  const [selectedModels, setSelectedModels] = useState([
-    'ctdi_cnn_transformer',
-    'linear_interpolation',
-    'knn'
-  ]);
+  const [selectedDataset, setSelectedDataset] = useState('hk-b');
+  const [selectedModels, setSelectedModels] = useState([]);
 
   // 2. Missingness & Execution Parameters
   const [strategy, setStrategy] = useState('random');
@@ -123,13 +118,11 @@ export default function ModelComparisonLabView({
   const [chartModelVisibility, setChartModelVisibility] = useState({
     ground_truth: true,
     observed: true,
-    ctdi_cnn_transformer: true,
-    delhi_ctdi_original: true,
-    delhi_ctdi_keras: true,
-    ctdi_transformer: true,
-    simple_mlp: true,
+    hk_ctdi_spatial_temporal: true,
+    hk_diffusion_slm: true,
+    hk_diffusion_numerical: true,
     linear_interpolation: true,
-    knn: true,
+    spatial_knn_imputer: true,
     mean_imputer: false
   });
 
@@ -188,9 +181,9 @@ export default function ModelComparisonLabView({
         setSelectedDataset(dList[0].id);
       }
       const defaultSelected = mList
-        .filter(m => m.is_available && (m.category === 'trained' || m.id === 'simple_mlp'))
+        .filter(m => m.is_available)
         .map(m => m.id);
-      setSelectedModels(defaultSelected.length > 0 ? defaultSelected : ['ctdi_cnn_transformer', 'linear_interpolation']);
+      setSelectedModels(defaultSelected);
     } catch (err) {
       console.error('Failed to change comparison city:', err);
     }
@@ -480,25 +473,30 @@ export default function ModelComparisonLabView({
     }
   };
 
-  // Categorized Models for Selected City
+  // Categorized Models for Selected City (strictly respects is_available)
   const categorizedModels = useMemo(() => {
     const trained = [];
     const baselines = [];
     const unavailable = [];
 
     registeredModels.forEach(m => {
-      const cat = m.category || (m.status === 'Baseline' || m.id === 'linear_interpolation' || m.id === 'knn_imputer' || m.id === 'mean_imputer' ? 'baseline' : (m.id === 'ctdi_cnn_transformer' && m.is_available ? 'trained' : 'unavailable'));
-      if (cat === 'trained' || (m.city === selectedCity && cat !== 'unavailable')) {
-        trained.push(m);
-      } else if (cat === 'baseline') {
+      if (!m.is_available) {
+        unavailable.push(m);
+        return;
+      }
+      if (m.category === 'baseline') {
         baselines.push(m);
       } else {
-        unavailable.push(m);
+        trained.push(m);
       }
     });
 
     return { trained, baselines, unavailable };
-  }, [registeredModels, selectedCity]);
+  }, [registeredModels]);
+
+  const runnableModelsCount = categorizedModels.trained.length + categorizedModels.baselines.length;
+  const benchmarkAvailable =
+    capabilities?.benchmark_execution?.available === true && runnableModelsCount >= 2;
 
   // Model Agreement data
   const modelAgreement = experimentResult?.model_agreement;
@@ -526,9 +524,22 @@ export default function ModelComparisonLabView({
           <span className="text-slate-300 dark:text-zinc-700">·</span>
           <span className="text-indigo-600 dark:text-indigo-400 font-medium">Invariant Mask Protocol</span>
           <span className="text-slate-300 dark:text-zinc-700">·</span>
-          <span>16 Stations · 13 Channels</span>
+          <span>16 Stations · Config B Default (11ch)</span>
         </div>
       </div>
+
+      {!benchmarkAvailable && (
+        <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs flex items-start gap-2.5">
+          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+          <div>
+            <strong className="font-bold">Model not implemented. Available after Phase 4C-0: </strong>
+            <span>
+              {capabilities?.benchmark_execution?.reason ||
+                'Evaluation harness (src/evaluation/metrics.py) and Hong Kong baseline, CTDI, and diffusion models have not been implemented yet. Execution is disabled to prevent fabricated results.'}
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* 2. Window / Benchmark Summary Strip (4 Truthful Derived Cards) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -718,12 +729,13 @@ export default function ModelComparisonLabView({
               size="sm"
               color="primary"
               isLoading={isRunning}
-              isDisabled={selectedModels.length < 2 || isRunning}
+              isDisabled={!benchmarkAvailable || selectedModels.length < 2 || isRunning}
               onPress={executeBenchmark}
+              title={!benchmarkAvailable ? 'Model not implemented. Available after Phase 4C-0.' : 'Run Benchmark'}
               startContent={!isRunning && <Play className="w-3.5 h-3.5 fill-current" />}
               className="font-bold text-xs bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer motion-press"
             >
-              {isRunning ? 'Benchmarking...' : 'Run Benchmark'}
+              {isRunning ? 'Benchmarking...' : benchmarkAvailable ? 'Run Benchmark' : 'Unavailable (Phase 4C-0)'}
             </Button>
           </div>
         </div>
@@ -1892,6 +1904,7 @@ export default function ModelComparisonLabView({
                         stroke={color}
                         strokeWidth={isNeural ? 2.5 : 1.75}
                         dot={false}
+                        connectNulls={false}
                       />
                     );
                   })}
@@ -1914,10 +1927,11 @@ export default function ModelComparisonLabView({
                   <Line
                     type="monotone"
                     dataKey="delta"
-                    name="Prediction Difference (PyTorch - Keras)"
+                    name="Prediction Difference (Model A − Model B)"
                     stroke="#ec4899"
                     strokeWidth={2}
                     dot={{ r: 3 }}
+                    connectNulls={false}
                   />
                 </LineChart>
               )}
@@ -1994,8 +2008,8 @@ export default function ModelComparisonLabView({
                         <td className="py-2 px-3 font-sans font-bold text-slate-800 dark:text-zinc-200">{pk.time || pk.timestamp}</td>
                         <td className="py-2 px-2 font-sans font-semibold text-indigo-600">{pk.pollutant}</td>
                         <td className="py-2 px-2 font-bold text-emerald-600">{pk.ground_truth}</td>
-                        <td className="py-2 px-2 text-indigo-600">{pk.predictions?.ctdi_cnn_transformer ?? pk.predictions?.delhi_ctdi_original ?? '-'}</td>
-                        <td className="py-2 px-2 text-amber-600">{pk.predictions?.linear_interpolation ?? pk.predictions?.delhi_ctdi_keras ?? '-'}</td>
+                        <td className="py-2 px-2 text-indigo-600">{pk.predictions?.hk_ctdi_spatial_temporal ?? pk.predictions?.ctdi_cnn_transformer ?? '-'}</td>
+                        <td className="py-2 px-2 text-amber-600">{pk.predictions?.linear_interpolation ?? '-'}</td>
                         <td className="py-2 px-2">
                           <button
                             type="button"
@@ -2175,7 +2189,7 @@ export default function ModelComparisonLabView({
                       <div className="flex flex-wrap gap-1.5">
                         {Object.entries(f.predictions || {}).map(([mId, pred]) => (
                           <span key={mId} className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300">
-                            {mId.includes('original') ? 'PyTorch' : mId.includes('keras') ? 'Keras' : mId.split('_')[0]}: <span className="font-bold">{pred?.toFixed(1)}</span>
+                            {mId.split('_')[0]}: <span className="font-bold">{pred?.toFixed(1)}</span>
                           </span>
                         ))}
                       </div>

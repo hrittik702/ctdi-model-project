@@ -37,7 +37,11 @@ export default function TopNavbar({
   currentStation = 'CW',
   stations = [],
   onSelectStation,
+  selectedConfig = 'hk-b',
+  configurations = [],
+  onSelectConfig,
   backendOnline = false,
+  runtimeFramework = 'Unavailable',
   theme = 'dark',
   onToggleTheme,
   onOpenExport,
@@ -90,6 +94,23 @@ export default function TopNavbar({
           stations={stations}
           onSelectStation={onSelectStation}
         />
+
+        {/* Dataset Configuration Selector (Default: hk-b) */}
+        {onSelectConfig && configurations.length > 0 && (
+          <select
+            aria-label="Select Hong Kong Dataset Configuration"
+            value={selectedConfig}
+            onChange={(e) => onSelectConfig(e.target.value)}
+            title="Switch Hong Kong Dataset Configuration (Default: hk-b 11ch)"
+            className="h-8 px-2 rounded-lg text-xs font-mono font-semibold border bg-white/95 dark:bg-[#111113] border-slate-200/80 dark:border-white/[0.07] text-slate-700 dark:text-[#F4F4F5] shadow-sm shadow-black/5 dark:shadow-[0_2px_6px_rgba(0,0,0,0.45)] cursor-pointer focus:outline-none focus:ring-1 focus:ring-indigo-500"
+          >
+            {configurations.map(cfg => (
+              <option key={cfg.config_id} value={cfg.config_id} className="bg-white dark:bg-[#111113] text-slate-800 dark:text-[#F4F4F5]">
+                {cfg.config_id}{cfg.is_default ? ' (11ch · Default)' : ` (${cfg.num_channels}ch)`}
+              </option>
+            ))}
+          </select>
+        )}
 
         {/* 1. Dashboard Mode: Retains original content indicator text behavior */}
         {isDashboard && (
@@ -180,7 +201,7 @@ export default function TopNavbar({
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-500 dark:text-[#85858F] mt-0.5 leading-snug">
-                      Hong Kong EPD (16 stations · 420,496 windows · 13 channels · 2019–2021)
+                      Hong Kong EPD (16 stations · 420,496 calendar / 418,992 active windows · Active config: {selectedConfig})
                     </p>
                   </div>
                 </div>
@@ -213,8 +234,8 @@ export default function TopNavbar({
                     </div>
                     <p className="text-[11px] text-slate-500 dark:text-[#85858F] mt-0.5 leading-snug">
                       {backendOnline 
-                        ? 'Serving live endpoints on http://localhost:8000'
-                        : 'Backend offline. Frontend running from verified local baseline data.'}
+                        ? 'Serving authoritative Hong Kong contracts & capabilities'
+                        : 'Backend offline. Frontend running from verified static metadata.'}
                     </p>
                   </div>
                 </div>
@@ -225,21 +246,21 @@ export default function TopNavbar({
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
                       <span className="font-medium text-slate-800 dark:text-[#F4F4F5]">
-                        Reconstruction Model
+                        Imputation Models
                       </span>
-                      <span className="text-[10px] font-medium text-slate-500 dark:text-zinc-400">
-                        Specification Ready
+                      <span className="text-[10px] font-medium text-amber-600 dark:text-amber-400">
+                        Not Implemented (Phase 4C)
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-500 dark:text-[#85858F] mt-0.5 leading-snug">
-                      CTDI CNN-Transformer spatial-temporal reconstruction model (16 stations · 13 channels).
+                      Architecture Contract v1.0 reconciled; baseline, CTDI, and diffusion models begin in Phase 4C-0.
                     </p>
                   </div>
                 </div>
               </div>
 
               <div className="mt-3.5 pt-2.5 border-t border-slate-100 dark:border-white/[0.06] text-[10px] text-slate-400 dark:text-[#85858F] flex items-center justify-between">
-                <span>Execution Engine: PyTorch 2.6 (CPU)</span>
+                <span>Runtime: {backendOnline ? runtimeFramework : 'Unavailable'}</span>
                 <span>SHA-256: 46/46 Passed</span>
               </div>
             </div>

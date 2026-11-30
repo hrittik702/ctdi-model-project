@@ -1,0 +1,23 @@
+{
+  "total_train_windows": 294160,
+  "temporal_season_counts": {
+    "winter": 82960,
+    "spring": 70656,
+    "summer": 70656,
+    "autumn": 69888
+  },
+  "windows_previously_misclassified_as_autumn_when_month_omitted": 224272,
+  "windows_crossing_midnight": 281888,
+  "windows_crossing_month_boundary": 9200,
+  "windows_crossing_year_boundary": 736,
+  "windows_crossing_season_boundary": 2944,
+  "natural_train_missingness_topology": {
+    "complete_observation_windows": 147340,
+    "pure_isolated_point_gap_windows": 83556,
+    "pure_contiguous_block_windows": 34381,
+    "mixed_block_and_isolated_windows": 28883,
+    "mixed_windows_where_legacy_missed_all_blocks": 13332,
+    "windows_with_at_least_one_completely_unobserved_channel": 1010,
+    "completely_unobserved_station_windows": 5
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "wind_boundary_reversal_example": {
+    "train_row_index": 2871,
+    "metadata": {
+      "window_id": 2871,
+      "station_id": 66,
+      "start_timestamp": "2019-04-30 15:00:00"
+    },
+    "mean_wind_speed_ms": 3.26,
+    "legacy_arithmetic_mean_deg": 169.8,
+    "legacy_direction_descriptor": "southerly",
+    "legacy_synoptic_regime": "maritime inflow bringing clean oceanic air",
+    "corrected_circular_mean_deg": 341.2,
+    "corrected_resultant_length_R": 0.645,
+    "angular_error_deg": 171.3,
+    "corrected_prompt_hk_b": "[ENVIRONMENTAL CONTEXT: HONG KONG]\nContract: config=hk-b | schema=2.0.0 | template=hk-semantic-v2.0\nStation: ID 66 - Sham Shui Po (General Station, Sham Shui Po District)\nTemporal Window: 2019-04-30 15:00:00 to 2019-05-01 14:00:00 Asia/Hong_Kong (Calendar Season: Spring, Start Hour: 15:00, Tuesday; crosses month boundary)\nMeteorology: Mild temperature (mean 24.0\u00b0C, min 21.3\u00b0C, max 26.7\u00b0C); humid relative humidity (mean 90%); surface pressure 1006.8 hPa. Preceding-hour accumulated rainfall: moderate rain (12.0 mm 24h total, max hourly 3.8 mm/h). Wind: light breeze (3.3 m/s) coming from northerly (341\u00b0, R=0.64), consistent with continental outflow bringing regional inland air.\nTraffic Proxy: Excluded in configuration hk-b.\nObservational Status: Complete target observation (120/120 cells observed, 0.0% missing across 5 target pollutants)."
+  },
+  "ambiguous_wind_example": {
+    "train_row_index": 2097,
+    "metadata": {
+      "window_id": 2097,
+      "station_id": 66,
+      "start_timestamp": "2019-03-29 09:00:00"
+    },
+    "mean_wind_speed_ms": 2.67,
+    "resultant_length_R": 0.187,
+    "corrected_prompt_hk_b": "[ENVIRONMENTAL CONTEXT: HONG KONG]\nContract: config=hk-b | schema=2.0.0 | template=hk-semantic-v2.0\nStation: ID 66 - Sham Shui Po (General Station, Sham Shui Po District)\nTemporal Window: 2019-03-29 09:00:00 to 2019-03-30 08:00:00 Asia/Hong_Kong (Calendar Season: Spring, Start Hour: 09:00, Friday)\nMeteorology: Mild temperature (mean 22.5\u00b0C, min 19.8\u00b0C, max 24.8\u00b0C); very humid relative humidity (mean 94%); surface pressure 1009.9 hPa. Preceding-hour accumulated rainfall: light rain (0.9 mm 24h total, max hourly 0.3 mm/h). Wind: light breeze (2.7 m/s), direction variable, R=0.19; regime: variable shifting atmospheric flow.\nTraffic Proxy: Excluded in configuration hk-b.\nObservational Status: Complete target observation (120/120 cells observed, 0.0% missing across 5 target pollutants)."
+  },
+  "heavy_rainfall_example": {
+    "train_row_index": 2567,
+    "metadata": {
+      "window_id": 2567,
+      "station_id": 66,
+      "start_timestamp": "2019-04-17 23:00:00"
+    },
+    "rain_24h_total_mm": 56.8,
+    "corrected_prompt_hk_b": "[ENVIRONMENTAL CONTEXT: HONG KONG]\nContract: config=hk-b | schema=2.0.0 | template=hk-semantic-v2.0\nStation: ID 66 - Sham Shui Po (General Station, Sham Shui Po District)\nTemporal Window: 2019-04-17 23:00:00 to 2019-04-18 22:00:00 Asia/Hong_Kong (Calendar Season: Spring, Start Hour: 23:00, Wednesday)\nMeteorology: Mild temperature (mean 23.1\u00b0C, min 21.9\u00b0C, max 24.9\u00b0C); very humid relative humidity (mean 93%); surface pressure 1008.4 hPa. Preceding-hour accumulated rainfall: heavy rain (56.8 mm 24h total, max hourly 21.1 mm/h). Wind: moderate breeze (3.8 m/s) coming from southeasterly (121\u00b0, R=0.90), consistent with maritime inflow bringing clean oceanic air.\nTraffic Proxy: Excluded in configuration hk-b.\nObservational Status: Complete target observation (120/120 cells observed, 0.0% missing across 5 target pollutants)."
+  },
+  "mixed_missingness_example": {
+    "train_row_index": 272,
+    "metadata": {
+      "window_id": 272,
+      "station_id": 66,
+      "start_timestamp": "2019-01-12 08:00:00"
+    },
+    "legacy_pattern_bug_note": "Legacy np.all(np.diff(miss_idx) == 1) returned is_block=False whenever an isolated missing hour accompanied a contiguous multi-hour block on the same channel.",
+    "corrected_prompt_hk_b": "[ENVIRONMENTAL CONTEXT: HONG KONG]\nContract: config=hk-b | schema=2.0.0 | template=hk-semantic-v2.0\nStation: ID 66 - Sham Shui Po (General Station, Sham Shui Po District)\nTemporal Window: 2019-01-12 08:00:00 to 2019-01-13 07:00:00 Asia/Hong_Kong (Calendar Season: Winter, Start Hour: 08:00, Saturday)\nMeteorology: Mild temperature (mean 19.2\u00b0C, min 17.2\u00b0C, max 23.3\u00b0C); humid relative humidity (mean 87%); surface pressure 1017.0 hPa. Preceding-hour accumulated rainfall: no measurable rain (0.0 mm 24h total). Wind: light breeze (2.7 m/s) coming from northeasterly (52\u00b0, R=0.55), consistent with continental outflow bringing regional inland air.\nTraffic Proxy: Excluded in configuration hk-b.\nObservational Status: Moderate target missingness (12/120 cells unobserved, 10.0% missing; pattern: mixed pattern with continuous missing block gap (max 5h) and isolated missing points (2 single-hour gaps)). Affected pollutants: pm25 (6h missing), pm10 (6h missing)."
+  },
+  "normalized_vs_physical_equivalence_window_0": {
+    "legacy_unflagged_z_score_zero_hazard": "Passing standardized 0.0 (= train mean 22.8C, 81% RH, 1010.9 hPa, 3.6 m/s) without representation metadata previously produced 'Intensely cold temperature (mean 0.0C); very dry relative humidity (mean 0%); surface pressure 0.0 hPa; Wind: calm (0.0 m/s)' and now raises ValueError unless representation='normalized' is declared.",
+    "physical_prompt": "[ENVIRONMENTAL CONTEXT: HONG KONG]\nContract: config=hk-b | schema=2.0.0 | template=hk-semantic-v2.0\nStation: ID 66 - Sham Shui Po (General Station, Sham Shui Po District)\nTemporal Window: 2019-01-01 00:00:00 to 2019-01-01 23:00:00 Asia/Hong_Kong (Calendar Season: Winter, Start Hour: 00:00, Tuesday)\nMeteorology: Cold temperature (mean 10.1\u00b0C, min 6.2\u00b0C, max 13.5\u00b0C); comfortable relative humidity (mean 69%); surface pressure 1025.0 hPa. Preceding-hour accumulated rainfall: light rain (2.6 mm 24h total, max hourly 1.0 mm/h). Wind: moderate breeze (5.3 m/s) coming from northerly (9\u00b0, R=0.99), consistent with continental outflow bringing regional inland air.\nTraffic Proxy: Excluded in configuration hk-b.\nObservational Status: Minor target missingness (2/120 cells unobserved, 1.7% missing; pattern: isolated single-hour missing points (2 gaps)). Affected pollutants: pm25 (1h missing), pm10 (1h missing).",
+    "denormalized_from_z_score_prompt": "[ENVIRONMENTAL CONTEXT: HONG KONG]\nContract: config=hk-b | schema=2.0.0 | template=hk-semantic-v2.0\nStation: ID 66 - Sham Shui Po (General Station, Sham Shui Po District)\nTemporal Window: 2019-01-01 00:00:00 to 2019-01-01 23:00:00 Asia/Hong_Kong (Calendar Season: Winter, Start Hour: 00:00, Tuesday)\nMeteorology: Cold temperature (mean 10.1\u00b0C, min 6.2\u00b0C, max 13.5\u00b0C); comfortable relative humidity (mean 69%); surface pressure 1025.0 hPa. Preceding-hour accumulated rainfall: light rain (2.6 mm 24h total, max hourly 1.0 mm/h). Wind: moderate breeze (5.3 m/s) coming from northerly (9\u00b0, R=0.99), consistent with continental outflow bringing regional inland air.\nTraffic Proxy: Excluded in configuration hk-b.\nObservational Status: Minor target missingness (2/120 cells unobserved, 1.7% missing; pattern: isolated single-hour missing points (2 gaps)). Affected pollutants: pm25 (1h missing), pm10 (1h missing).",
+    "exact_match": true
+  },
+  "configuration_comparison_group_0": {
+    "hk-a": {
+      "station_66_urban": "[ENVIRONMENTAL CONTEXT: HONG KONG]\nContract: config=hk-a | schema=2.0.0 | template=hk-semantic-v2.0\nStation: ID 66 - Sham Shui Po (General Station, Sham Shui Po District)\nTemporal Window: 2019-01-01 00:00:00 to 2019-01-01 23:00:00 Asia/Hong_Kong (Calendar Season: Winter, Start Hour: 00:00, Tuesday)\nMeteorology: Excluded in configuration hk-a.\nTraffic Proxy: Excluded in configuration hk-a.\nObservational Status: Minor target missingness (2/120 cells unobserved, 1.7% missing; pattern: isolated single-hour missing points (2 gaps)). Affected pollutants: pm25 (1h missing), pm10 (1h missing).",
+      "station_76_remote_tap_mun": "[ENVIRONMENTAL CONTEXT: HONG KONG]\nContract: config=hk-a | schema=2.0.0 | template=hk-semantic-v2.0\nStation: ID 76 - Tap Mun (General (Rural Background) Station, Tai Po District)\nTemporal Window: 2019-01-01 00:00:00 to 2019-01-01 23:00:00 Asia/Hong_Kong (Calendar Season: Winter, Start Hour: 00:00, Tuesday)\nMeteorology: Excluded in configuration hk-a.\nTraffic Proxy: Excluded in configuration hk-a.\nObservational Status: Complete target observation (120/120 cells observed, 0.0% missing across 5 target pollutants)."
+    },
+    "hk-b": {
+      "station_66_urban": "[ENVIRONMENTAL CONTEXT: HONG KONG]\nContract: config=hk-b | schema=2.0.0 | template=hk-semantic-v2.0\nStation: ID 66 - Sham Shui Po (General Station, Sham Shui Po District)\nTemporal Window: 2019-01-01 00:00:00 to 2019-01-01 23:00:00 Asia/Hong_Kong (Calendar Season: Winter, Start Hour: 00:00, Tuesday)\nMeteorology: Cold temperature (mean 10.1\u00b0C, min 6.2\u00b0C, max 13.5\u00b0C); comfortable relative humidity (mean 69%); surface pressure 1025.0 hPa. Preceding-hour accumulated rainfall: light rain (2.6 mm 24h total, max hourly 1.0 mm/h). Wind: moderate breeze (5.3 m/s) coming from northerly (9\u00b0, R=0.99), consistent with continental outflow bringing regional inland air.\nTraffic Proxy: Excluded in configuration hk-b.\nObservational Status: Minor target missingness (2/120 cells unobserved, 1.7% missing; pattern: isolated single-hour missing points (2 gaps)). Affected pollutants: pm25 (1h missing), pm10 (1h missing).",
+      "station_76_remote_tap_mun": "[ENVIRONMENTAL CONTEXT: HONG KONG]\nContract: config=hk-b | schema=2.0.0 | template=hk-semantic-v2.0\nStation: ID 76 - Tap Mun (General (Rural Background) Station, Tai Po District)\nTemporal Window: 2019-01-01 00:00:00 to 2019-01-01 23:00:00 Asia/Hong_Kong (Calendar Season: Winter, Start Hour: 00:00, Tuesday)\nMeteorology: Cold temperature (mean 10.3\u00b0C, min 6.5\u00b0C, max 13.7\u00b0C); comfortable relative humidity (mean 66%); surface pressure 1020.3 hPa. Preceding-hour accumulated rainfall: light rain (1.9 mm 24h total, max hourly 0.7 mm/h). Wind: moderate breeze (7.3 m/s) coming from northerly (0\u00b0, R=1.00), consistent with continental outflow bringing regional inland air.\nTraffic Proxy: Excluded in configuration hk-b.\nObservational Status: Complete target observation (120/120 cells observed, 0.0% missing across 5 target pollutants)."
+    },
+    "hk-c": {
+      "station_66_urban": "[ENVIRONMENTAL CONTEXT: HONG KONG]\nContract: config=hk-c | schema=2.0.0 | template=hk-semantic-v2.0\nStation: ID 66 - Sham Shui Po (General Station, Sham Shui Po District)\nTemporal Window: 2019-01-01 00:00:00 to 2019-01-01 23:00:00 Asia/Hong_Kong (Calendar Season: Winter, Start Hour: 00:00, Tuesday)\nMeteorology: Cold temperature (mean 10.1\u00b0C, min 6.2\u00b0C, max 13.5\u00b0C); comfortable relative humidity (mean 69%); surface pressure 1025.0 hPa. Preceding-hour accumulated rainfall: light rain (2.6 mm 24h total, max hourly 1.0 mm/h). Wind: moderate breeze (5.3 m/s) coming from northerly (9\u00b0, R=0.99), consistent with continental outflow bringing regional inland air.\nTraffic Proxy (6-link harbour-tunnel IDW proxy, non-local): smooth free-flow traffic (mean 63.3 km/h), low saturation (saturation index 0.10).\nObservational Status: Minor target missingness (2/120 cells unobserved, 1.7% missing; pattern: isolated single-hour missing points (2 gaps)). Affected pollutants: pm25 (1h missing), pm10 (1h missing).",
+      "station_76_remote_tap_mun": "[ENVIRONMENTAL CONTEXT: HONG KONG]\nContract: config=hk-c | schema=2.0.0 | template=hk-semantic-v2.0\nStation: ID 76 - Tap Mun (General (Rural Background) Station, Tai Po District)\nTemporal Window: 2019-01-01 00:00:00 to 2019-01-01 23:00:00 Asia/Hong_Kong (Calendar Season: Winter, Start Hour: 00:00, Tuesday)\nMeteorology: Cold temperature (mean 10.3\u00b0C, min 6.5\u00b0C, max 13.7\u00b0C); comfortable relative humidity (mean 66%); surface pressure 1020.3 hPa. Preceding-hour accumulated rainfall: light rain (1.9 mm 24h total, max hourly 0.7 mm/h). Wind: moderate breeze (7.3 m/s) coming from northerly (0\u00b0, R=1.00), consistent with continental outflow bringing regional inland air.\nTraffic Proxy (6-link harbour-tunnel IDW proxy, non-local): smooth free-flow traffic (mean 60.5 km/h), moderate saturation (saturation index 0.11).\nObservational Status: Complete target observation (120/120 cells observed, 0.0% missing across 5 target pollutants)."
+    },
+    "hk-c-local-mask-v1": {
+      "station_66_urban": "[ENVIRONMENTAL CONTEXT: HONG KONG]\nContract: config=hk-c-local-mask-v1 | schema=2.0.0 | template=hk-semantic-v2.0\nStation: ID 66 - Sham Shui Po (General Station, Sham Shui Po District)\nTemporal Window: 2019-01-01 00:00:00 to 2019-01-01 23:00:00 Asia/Hong_Kong (Calendar Season: Winter, Start Hour: 00:00, Tuesday)\nMeteorology: Cold temperature (mean 10.1\u00b0C, min 6.2\u00b0C, max 13.5\u00b0C); comfortable relative humidity (mean 69%); surface pressure 1025.0 hPa. Preceding-hour accumulated rainfall: light rain (2.6 mm 24h total, max hourly 1.0 mm/h). Wind: moderate breeze (5.3 m/s) coming from northerly (9\u00b0, R=0.99), consistent with continental outflow bringing regional inland air.\nTraffic Proxy (6-link harbour-tunnel IDW proxy, non-local): smooth free-flow traffic (mean 63.3 km/h), low saturation (saturation index 0.10).\nObservational Status: Minor target missingness (2/120 cells unobserved, 1.7% missing; pattern: isolated single-hour missing points (2 gaps)). Affected pollutants: pm25 (1h missing), pm10 (1h missing).",
+      "station_76_remote_tap_mun": "[ENVIRONMENTAL CONTEXT: HONG KONG]\nContract: config=hk-c-local-mask-v1 | schema=2.0.0 | template=hk-semantic-v2.0\nStation: ID 76 - Tap Mun (General (Rural Background) Station, Tai Po District)\nTemporal Window: 2019-01-01 00:00:00 to 2019-01-01 23:00:00 Asia/Hong_Kong (Calendar Season: Winter, Start Hour: 00:00, Tuesday)\nMeteorology: Cold temperature (mean 10.3\u00b0C, min 6.5\u00b0C, max 13.7\u00b0C); comfortable relative humidity (mean 66%); surface pressure 1020.3 hPa. Preceding-hour accumulated rainfall: light rain (1.9 mm 24h total, max hourly 0.7 mm/h). Wind: moderate breeze (7.3 m/s) coming from northerly (0\u00b0, R=1.00), consistent with continental outflow bringing regional inland air.\nTraffic Proxy: Unavailable at this station (>10 km outside 6-link harbour-tunnel proxy radius).\nObservational Status: Complete target observation (120/120 cells observed, 0.0% missing across 5 target pollutants)."
+    }
+  }
+}

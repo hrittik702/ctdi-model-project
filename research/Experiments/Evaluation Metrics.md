@@ -1,5 +1,13 @@
 # Evaluation Metrics
 
+> [!WARNING]
+> **Phase 4B-R.6 Metric Specification & Implementation Status Notice (`2026-11-29`):**
+> - **Implementation Status**: `src/evaluation/metrics.py` intentionally contains `NotImplementedError` specification stubs; executable benchmark evaluation is reserved for **Phase 4C-0**.
+> - **Mask & Unit Supersession**: Historical `1 - M` formulas below are **superseded** by canonical **`M_target = M_natural AND M_hide AND target_channel_selector`** (`shape [N, 16, 24, 5]`). Naturally missing observations (`M_natural == 0`) and auxiliary meteorology/traffic channels (`c >= 5`) are **strictly excluded** from all supervised metrics.
+> - **Physical Evaluation Space & Zero-Safe MAPE**: Primary benchmark metrics (`MAE`, `RMSE`, `CRPS`, `PICP_95`, `MPIW_95`) MUST be evaluated in **physical concentration units (`ug/m3`)** after inverse transformation. Because Hong Kong EPD data contains legitimate `0.0 ug/m3` readings (especially `SO2`/`O3`), `MAPE` requires an explicit positive-threshold mask (`X_phys >= tau`, e.g., `1.0 ug/m3`) or `sMAPE`/`WAPE` companion reporting in Phase 4C-0 rather than small-epsilon division blow-up.
+
+---
+
 ## 1. Point Imputation Metrics (Matching CTDI Benchmark)
 
 Computed on the median trajectory $\hat{\mathbf{x}}$ of $50$ posterior samples:

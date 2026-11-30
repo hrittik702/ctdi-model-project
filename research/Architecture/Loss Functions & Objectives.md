@@ -1,6 +1,16 @@
 # Loss Functions & Optimization Objectives
 
+> [!WARNING]
+> **Phase 4B-R.6 Critical Mathematical & Scientific Supersession Notice (`2026-11-29`):**
+> Three defects in the historical Phase 0/4A draft below (Sections 1–3) are **superseded** by [hk_architecture_contract_v1.json](../../configs/hk_architecture_contract_v1.json) and verified reference specs in `src/architecture/contract.py`:
+> 1. **Mask Notation Defect (`1 - M_eval` Superseded)**: Stored benchmark masks use `M_natural == 0` for natural sensor dropouts (`NaN`), so naive `1 - M_eval` erroneously includes naturally missing `NaN` cells! Supervised denoising/reconstruction losses MUST be computed **strictly over `M_target = M_natural AND M_hide AND target_channel_selector`** (`shape [B, 16, 24, 5]`, 5 criteria pollutants only), with explicit zero-safe division when `sum(M_target) == 0` (`compute_masked_denoising_loss_spec()`). Observed inputs must use `torch.where(M_observed > 0, x_norm, 0.0)` instead of `x_0 * M` (`NaN * 0 = NaN`).
+> 2. **Normalized Non-Negativity Bug (`ReLU(-x_hat_0)^2` Superseded)**: Applying `ReLU(-x_hat_0)^2` directly to Z-score-normalized predictions penalizes valid below-mean positive pollutant concentrations! Non-negativity regularization MUST convert normalized 5-pollutant clean estimates into physical units (`ug/m3`) via **differentiable PyTorch operations** (never detaching through NumPy):
+>    $$\hat{\mathbf{x}}_{\text{phys}} = \hat{\mathbf{x}}_{0,\text{norm}} \odot \boldsymbol{\sigma}_5 + \boldsymbol{\mu}_5, \qquad \mathcal{L}_{\text{nonneg}} = \frac{1}{\max(1, \sum M_{\text{elig}})} \sum M_{\text{elig}} \odot \operatorname{ReLU}(-\hat{\mathbf{x}}_{\text{phys}})^2$$
+> 3. **Photochemical `NO2–O3` Penalty Disabled by Default (`lambda_2 = 0.0`)**: Empirical inspection of `12,026` daytime (`08:00–17:00 HKT`) Hong Kong training windows in `X_train.npz` showed that **`35.8%` (`4,305 / 12,026`) have $r(\text{NO}_2, \text{O}_3) > -0.3$** and **`22.3%` (`2,682 / 12,026`) have strictly positive correlation ($r > 0$)** (rising to `52.3% > -0.3` at roadside Mong Kok and `44.8% > -0.3` during autumn regional PRD co-transport). Enforcing `max(0, Corr + 0.3)` universally is scientifically unsupported and is classified as **`heuristic_experimental_disabled_by_default`** (`lambda_2 = 0.0`).
+
 ---
+
+## Historical Pre-Reconciliation Formulation (`2026-09` Reference — Superseded Above)
 
 ## 1. Denoising Score-Matching Loss
 

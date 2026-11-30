@@ -5,26 +5,29 @@ import { Button, Chip } from '@heroui/react';
 export default function ModelConfigModal({ isOpen, onClose, modelConfig = null }) {
   if (!isOpen) return null;
 
+  const inCh = modelConfig?.input_channels || modelConfig?.in_features || 11;
+  const activeCfg = modelConfig?.active_config_id || 'hk-b';
+
   const configs = [
-    { label: 'Model Architecture', value: modelConfig?.architecture || '1×1 Conv1d + Temporal Transformer Encoder' },
-    { label: 'Model Version', value: modelConfig?.version || 'CTDI CNN-Transformer v1.0' },
-    { label: 'Sequence Length (Window)', value: `${modelConfig?.window_size || 24} Hours (Continuous sliding)` },
-    { label: 'Input Feature Channels (F)', value: `${modelConfig?.in_features || 13} Channels (5 Criteria Pollutants + 6 Meteorology + 2 Traffic)` },
-    { label: 'Concatenated Channels (2*F)', value: `${(modelConfig?.in_features || 13) * 2} Channels (13 Observations + 13 Binary Masks)` },
-    { label: 'Embedding Dimension (d_model)', value: `${modelConfig?.d_model || 64} dimensions` },
-    { label: 'Multi-Head Attention (n_head)', value: `${modelConfig?.nhead || 4} attention heads` },
-    { label: 'Transformer Encoder Layers', value: `${modelConfig?.num_layers || 2} layers` },
-    { label: 'Feedforward Dimension', value: `${modelConfig?.dim_feedforward || 128} dimensions` },
-    { label: 'Dropout Rate', value: `${modelConfig?.dropout || 0.1}` },
-    { label: 'Positional Encoding', value: 'Sinusoidal (24 temporal positions)' },
-    { label: 'Loss Function', value: modelConfig?.loss_function || 'Masked L1 Loss (artificially hidden points only)' },
-    { label: 'Execution Framework', value: modelConfig?.framework || 'PyTorch' },
-    { label: 'Execution Device', value: (modelConfig?.device || 'cpu').toUpperCase() },
-    { label: 'Loaded Checkpoint', value: modelConfig?.checkpoint_path || 'Unavailable' }
+    { label: 'Target Architecture', value: modelConfig?.architecture || '16-Station Spatial Graph + 24h Temporal Transformer Conditional Diffusion' },
+    { label: 'Contract Version', value: modelConfig?.version || 'Hong Kong Architecture Contract v1.0.0' },
+    { label: 'Active Dataset Configuration', value: `${activeCfg} (${inCh} input channels)` },
+    { label: 'Numerical Input Shape', value: `[B, 16, 24, ${inCh}] + M_observed [B, 16, 24, ${inCh}]` },
+    { label: 'Target Pollutant Shape', value: '[B, 16, 24, 5] (pm25, pm10, no2, so2, o3)' },
+    { label: 'Native SLM Dim (d_slm)', value: `Model-dependent (reported ${modelConfig?.d_slm_candidate || 896} for Qwen2.5-0.5B; unverified locally)` },
+    { label: 'Projected Context Dim (d_context)', value: `${modelConfig?.d_context_provisional || 128} provisional default (512 experimental alternative)` },
+    { label: 'Spatial Conditioning', value: modelConfig?.conditioning_granularity || 'station_level [B, 16, D_context] (provisional default)' },
+    { label: 'Denoiser Hidden Dim (d_model)', value: `${modelConfig?.d_model || 128} dimensions (${modelConfig?.n_heads || 4} heads, d_head=${modelConfig?.d_head || 32})` },
+    { label: 'Objective & Physical Constraints', value: modelConfig?.loss_function || 'Masked Denoising on M_target==1 + Differentiable Physical Non-Negativity' },
+    { label: 'Photochemical NO2–O3 Penalty', value: 'Disabled by default (heuristic experimental hypothesis only)' },
+    { label: 'Runtime Framework', value: modelConfig?.framework || 'Unavailable' },
+    { label: 'Execution Device', value: String(modelConfig?.device || 'unavailable').toUpperCase() },
+    { label: 'Implementation Status', value: 'Not Implemented — Scheduled for Phase 4C-0 / 4C-1 / 4C-2' },
+    { label: 'Loaded Checkpoint', value: modelConfig?.checkpoint_path || 'None (No models trained yet)' }
   ];
 
   return (
-    <div 
+    <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 select-none motion-modal-backdrop"
       style={{
         backgroundColor: 'rgba(0, 0, 0, 0.55)',
@@ -42,12 +45,12 @@ export default function ModelConfigModal({ isOpen, onClose, modelConfig = null }
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 className="font-bold text-slate-900 dark:text-zinc-100 text-base">Model Architecture & Hyperparameters</h3>
-                <Chip color="success" variant="soft" size="sm" className="h-5 text-[10px] font-bold">
-                  <Chip.Label>{modelConfig?.status === 'ready' ? 'Online' : 'Specification'}</Chip.Label>
+                <h3 className="font-bold text-slate-900 dark:text-zinc-100 text-base">Architecture Contract & Specifications</h3>
+                <Chip color="warning" variant="soft" size="sm" className="h-5 text-[10px] font-bold">
+                  <Chip.Label>Specification Only</Chip.Label>
                 </Chip>
               </div>
-              <p className="text-xs text-slate-400 dark:text-zinc-500">CTDI CNN-Transformer Spatial-Temporal Attention Specification (Hong Kong EPD)</p>
+              <p className="text-xs text-slate-400 dark:text-zinc-500">Reconciled Hong Kong Phase 4B-R.6 Contract (Models Unimplemented)</p>
             </div>
           </div>
           <button
@@ -60,20 +63,18 @@ export default function ModelConfigModal({ isOpen, onClose, modelConfig = null }
           </button>
         </div>
 
-        {/* Hyperparameter Table */}
         <div className="divide-y divide-slate-100 dark:divide-zinc-800 max-h-96 overflow-y-auto pr-1 text-xs">
           {configs.map((c, i) => (
             <div key={i} className="py-2.5 flex items-center justify-between gap-4">
-              <span className="text-slate-500 dark:text-zinc-400 font-medium">{c.label}</span>
+              <span className="text-slate-500 dark:text-zinc-400 font-medium shrink-0">{c.label}</span>
               <span className="font-mono font-semibold text-slate-800 dark:text-zinc-200 text-right">{c.value}</span>
             </div>
           ))}
         </div>
 
-        {/* Verification Footer */}
         <div className="p-3.5 bg-emerald-50/70 dark:bg-emerald-950/30 rounded-2xl border border-emerald-200/60 dark:border-emerald-800/40 flex items-center gap-2.5 text-xs text-emerald-800 dark:text-emerald-300">
           <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>Zero leakage: Preprocessing standard scaler fitted strictly on train split observations across 16 stations.</span>
+          <span>Zero leakage: Normalization statistics fitted strictly on train split across 16 Hong Kong stations.</span>
         </div>
 
         <div className="flex justify-end pt-1">

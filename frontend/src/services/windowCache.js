@@ -1,71 +1,57 @@
 /**
- * Sliding-Window In-Memory Cache with Predictive Neighbor Preloading.
- * 
- * Features:
- * - Bounded LRU + Distance Eviction: maintains up to MAX_ENTRIES windows in memory.
- * - Out-of-Context Pruning: when capacity is reached, entries furthest from the active sampleIdx are evicted first.
- * - Predictive Preloading: asynchronously preloads 1 day before/after (-24h, +24h),
- *   2 days before/after (-48h, +48h), and adjacent steps (-1h, +1h).
- * - Deduplicated In-Flight Requests: prevents redundant concurrent HTTP queries.
+ * Sliding-Window In-Memory Cache with Configuration-Isolated Keys.
+ *
+ * Keyed by `${configId}:${station}:${sampleIdx}` so switching Hong Kong dataset
+ * configurations (`hk-b` default, `hk-a`, `hk-c`, `hk-c-local-mask-v1`, `hk-v1.0-raw`)
+ * never returns stale cached observations from a different configuration.
  */
 
 import { api } from './api';
+import { DEFAULT_CONFIG_ID } from '../constants/datasetContract';
 
 const MAX_CACHE_ENTRIES = 50;
-
-// Preload offsets requested by user:
-// - Adjacent steps: -1h, +1h
-// - 1 day before & after: -24h, +24h
-// - 2 days before & after: -48h, +48h
 const PRELOAD_OFFSETS = [-1, 1, -24, 24, -48, 48];
 
 class WindowCache {
   constructor() {
-    this.cache = new Map(); // key -> sampleData
-    this.inFlight = new Map(); // key -> Promise<sampleData>
+    this.cache = new Map();
+    this.inFlight = new Map();
     this.preloadTimer = null;
   }
 
-  _makeKey(station, sampleIdx) {
-    return `${station || 'default'}:${sampleIdx}`;
+  _makeKey(station, sampleIdx, configId = DEFAULT_CONFIG_ID) {
+    return `${configId || DEFAULT_CONFIG_ID}:${station || 'default'}:${sampleIdx}`;
   }
 
-  has(station, sampleIdx) {
-    return this.cache.has(this._makeKey(station, sampleIdx));
+  has(station, sampleIdx, configId = DEFAULT_CONFIG_ID) {
+    return this.cache.has(this._makeKey(station, sampleIdx, configId));
   }
 
-  get(station, sampleIdx) {
-    const key = this._makeKey(station, sampleIdx);
+  get(station, sampleIdx, configId = DEFAULT_CONFIG_ID) {
+    const key = this._makeKey(station, sampleIdx, configId);
     if (!this.cache.has(key)) return undefined;
-    // Refresh LRU order on access
     const val = this.cache.get(key);
     this.cache.delete(key);
     this.cache.set(key, val);
     return val;
   }
 
-  set(station, sampleIdx, data, currentIdx = sampleIdx) {
-    const key = this._makeKey(station, sampleIdx);
+  set(station, sampleIdx, data, currentIdx = sampleIdx, configId = DEFAULT_CONFIG_ID) {
+    const key = this._makeKey(station, sampleIdx, configId);
     if (this.cache.has(key)) {
       this.cache.delete(key);
     }
-    this.cache.set(key, { ...data, _station: station, _sampleIdx: sampleIdx });
-    this._evictOutOfContext(station, currentIdx);
+    this.cache.set(key, { ...data, _station: station, _sampleIdx: sampleIdx, _configId: configId });
+    this._evictOutOfContext(currentIdx);
   }
 
-  _evictOutOfContext(station, currentIdx) {
+  _evictOutOfContext(currentIdx) {
     if (this.cache.size <= MAX_CACHE_ENTRIES) return;
-
-    // Rank entries by temporal distance from active currentIdx
     const entries = Array.from(this.cache.entries()).map(([k, v]) => ({
       key: k,
       distance: Math.abs((v._sampleIdx ?? currentIdx) - currentIdx)
     }));
-
-    // Sort descending: furthest entries first (out of context)
     entries.sort((a, b) => b.distance - a.distance);
-
-    // Evict furthest until back within bounds
     while (this.cache.size > MAX_CACHE_ENTRIES && entries.length > 0) {
       const toRemove = entries.shift();
       if (toRemove) {
@@ -74,23 +60,18 @@ class WindowCache {
     }
   }
 
-  /**
-   * Fetch sample with cache-first strategy.
-   * If already cached, returns immediately.
-   * If already in-flight, returns shared promise.
-   */
-  async fetchSample(sampleIdx, station, currentIdx = sampleIdx) {
-    const cached = this.get(station, sampleIdx);
+  async fetchSample(sampleIdx, station, currentIdx = sampleIdx, configId = DEFAULT_CONFIG_ID) {
+    const cached = this.get(station, sampleIdx, configId);
     if (cached) return cached;
 
-    const key = this._makeKey(station, sampleIdx);
+    const key = this._makeKey(station, sampleIdx, configId);
     if (this.inFlight.has(key)) {
       return this.inFlight.get(key);
     }
 
-    const promise = api.getSample(sampleIdx, station)
+    const promise = api.getSample(sampleIdx, station, configId)
       .then(data => {
-        this.set(station, sampleIdx, data, currentIdx);
+        this.set(station, sampleIdx, data, currentIdx, configId);
         this.inFlight.delete(key);
         return data;
       })
@@ -103,23 +84,16 @@ class WindowCache {
     return promise;
   }
 
-  /**
-   * Schedule predictive preloading for 1 day before/after (-24h, +24h),
-   * 2 days before/after (-48h, +48h), and adjacent steps (-1h, +1h).
-   */
-  preloadNeighbors(currentIdx, station, maxSamples = 26281) {
+  preloadNeighbors(currentIdx, station, maxSamples = 26281, configId = DEFAULT_CONFIG_ID) {
     if (this.preloadTimer) {
       clearTimeout(this.preloadTimer);
     }
-
-    // Debounce preloading slightly (60ms) so rapid scrubber drags don't trigger intermediate bursts
     this.preloadTimer = setTimeout(() => {
       for (const offset of PRELOAD_OFFSETS) {
         const targetIdx = currentIdx + offset;
         if (targetIdx >= 0 && targetIdx < maxSamples) {
-          if (!this.has(station, targetIdx)) {
-            // Fetch in background, ignore failures quietly
-            this.fetchSample(targetIdx, station, currentIdx).catch(() => {});
+          if (!this.has(station, targetIdx, configId)) {
+            this.fetchSample(targetIdx, station, currentIdx, configId).catch(() => {});
           }
         }
       }

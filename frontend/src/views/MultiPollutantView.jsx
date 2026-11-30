@@ -120,20 +120,34 @@ function OverviewTooltip({ active, payload, label }) {
 
 export default function MultiPollutantView({
   sampleData,
+  sampleError = null,
   pollutants = [],
+  activeChannels = CANONICAL_CHANNELS,
+  selectedConfig = 'hk-b',
   sampleIdx = 0,
   onDrillDown,
   isDark = false,
   gridStroke = '#e2e8f0',
   axisStroke = '#94a3b8'
 }) {
-  // Category state (Default to primary criteria pollutants to avoid visual overload)
   const [activeCategory, setActiveCategory] = useState('criteria');
 
-  // Find active category definition
+  const availableCategories = useMemo(() => {
+    const allowed = new Set((activeChannels || CANONICAL_CHANNELS).map(c => c.name));
+    return CATEGORIES.map(cat => {
+      const filtered = cat.channels.filter(c => allowed.has(c.name));
+      return {
+        ...cat,
+        channels: filtered,
+        count: filtered.length,
+        shortLabel: cat.id === 'all' ? `Active (${filtered.length})` : cat.shortLabel
+      };
+    }).filter(cat => cat.count > 0);
+  }, [activeChannels]);
+
   const currentCategory = useMemo(() => {
-    return CATEGORIES.find(c => c.id === activeCategory) || CATEGORIES[0];
-  }, [activeCategory]);
+    return availableCategories.find(c => c.id === activeCategory) || availableCategories[0] || CATEGORIES[0];
+  }, [activeCategory, availableCategories]);
 
   // Selected channel for detailed deep-dive inspection (defaults to first channel in category)
   const [selectedChannelName, setSelectedChannelName] = useState(() => POLLUTANT_CHANNELS[0]?.name || 'PM2.5');
@@ -309,10 +323,17 @@ export default function MultiPollutantView({
           <span className="text-slate-300 dark:text-zinc-700">·</span>
           <span>00:00–23:00</span>
           <span className="ml-1 text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60">
-            Window {sampleIdx + 1} / 26,281
+            Window {sampleIdx + 1} / 26,281 · {selectedConfig}
           </span>
         </div>
       </div>
+
+      {sampleError && (
+        <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs">
+          <strong className="font-bold">Window Unavailable: </strong>
+          <span>{sampleError.message}</span>
+        </div>
+      )}
 
       {/* 2. Window / Data Summary Strip (4 Truthful Derived Cards) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -395,7 +416,7 @@ export default function MultiPollutantView({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
         {/* Left: Segmented Channel Group Selector */}
         <div className="inline-flex p-1 rounded-xl bg-slate-200/70 dark:bg-zinc-800/80 border border-slate-200/80 dark:border-zinc-700/60 text-xs select-none">
-          {CATEGORIES.map(cat => {
+          {availableCategories.map(cat => {
             const isSelected = activeCategory === cat.id;
             return (
               <button
@@ -716,6 +737,7 @@ export default function MultiPollutantView({
                   strokeWidth={1.2} 
                   strokeDasharray="3 3" 
                   dot={false} 
+                  connectNulls={false}
                   isAnimationActive={true}
                   animationDuration={450}
                   animationEasing="ease-out"

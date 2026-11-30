@@ -1,0 +1,725 @@
+{
+  "schema_version": "1.0.0",
+  "approved_decisions": [
+    "D01",
+    "D02",
+    "D03",
+    "D04",
+    "D05",
+    "D07",
+    "D10"
+  ],
+  "default_configuration": "hk-b",
+  "source_dataset_name": "CTDI_AirPollution_TrainingDataset_v1.0",
+  "source_normalization_stats_sha256": "4d8da2270ac2e857f82695f4fbd4fad40b44a3051f60c4ff4d4629165fe0577d",
+  "anomaly_timestamp_list_sha256": "9898d5ffd8ee38577ffb61210d8468c8f40dc20fd9d89eff89f6552322fa2ec3",
+  "fit_split_strictly": "train",
+  "fit_date_range": "2019-01-01 00:00:00 to 2021-02-05 23:00:00",
+  "wind_speed_canonical_unit": "m/s",
+  "primary_scaling_mode": "z_score",
+  "supported_ablation_modes": [
+    "log1p",
+    "min_max",
+    "robust"
+  ],
+  "configurations": {
+    "hk-a": {
+      "config_id": "hk-a",
+      "channel_order": [
+        "pm25",
+        "pm10",
+        "no2",
+        "so2",
+        "o3"
+      ],
+      "num_channels": 5,
+      "applied_transformations": [],
+      "fit_split": "train",
+      "num_train_windows": 294528,
+      "wind_speed_unit": "m/s",
+      "source_reuse_note": "Preserves verified Dataset v1.0 normalization_stats.json values verbatim for untouched channels.",
+      "channels": {
+        "pm25": {
+          "mean": 18.400673764300944,
+          "std": 12.546828787735526,
+          "median": 16.0,
+          "iqr": 15.0,
+          "q25": 9.0,
+          "q75": 24.0,
+          "min": 0.0,
+          "max": 167.0
+        },
+        "pm10": {
+          "mean": 31.188498146268646,
+          "std": 20.039736753423234,
+          "median": 27.0,
+          "iqr": 25.0,
+          "q25": 16.0,
+          "q75": 41.0,
+          "min": 0.0,
+          "max": 241.0
+        },
+        "no2": {
+          "mean": 43.72960515994073,
+          "std": 32.017779336769706,
+          "median": 36.0,
+          "iqr": 39.0,
+          "q25": 20.0,
+          "q75": 59.0,
+          "min": 0.0,
+          "max": 366.0
+        },
+        "so2": {
+          "mean": 4.885664560817278,
+          "std": 2.991581183450026,
+          "median": 4.0,
+          "iqr": 3.0,
+          "q25": 3.0,
+          "q75": 6.0,
+          "min": 0.0,
+          "max": 81.0
+        },
+        "o3": {
+          "mean": 51.45871297412982,
+          "std": 39.34901161998171,
+          "median": 43.0,
+          "iqr": 54.0,
+          "q25": 21.0,
+          "q75": 75.0,
+          "min": 0.0,
+          "max": 422.0
+        }
+      },
+      "stats_sha256": "b9cbaccf8fbf11e5e320662e782ab9dadd483d83626b07ecace4de6dcd2b476b"
+    },
+    "hk-b": {
+      "config_id": "hk-b",
+      "channel_order": [
+        "pm25",
+        "pm10",
+        "no2",
+        "so2",
+        "o3",
+        "pressure",
+        "relative_humidity",
+        "temperature",
+        "rainfall",
+        "wind_direction",
+        "wind_speed"
+      ],
+      "num_channels": 11,
+      "applied_transformations": [],
+      "fit_split": "train",
+      "num_train_windows": 294528,
+      "wind_speed_unit": "m/s",
+      "source_reuse_note": "Preserves verified Dataset v1.0 normalization_stats.json values verbatim for untouched channels.",
+      "channels": {
+        "pm25": {
+          "mean": 18.400673764300944,
+          "std": 12.546828787735526,
+          "median": 16.0,
+          "iqr": 15.0,
+          "q25": 9.0,
+          "q75": 24.0,
+          "min": 0.0,
+          "max": 167.0
+        },
+        "pm10": {
+          "mean": 31.188498146268646,
+          "std": 20.039736753423234,
+          "median": 27.0,
+          "iqr": 25.0,
+          "q25": 16.0,
+          "q75": 41.0,
+          "min": 0.0,
+          "max": 241.0
+        },
+        "no2": {
+          "mean": 43.72960515994073,
+          "std": 32.017779336769706,
+          "median": 36.0,
+          "iqr": 39.0,
+          "q25": 20.0,
+          "q75": 59.0,
+          "min": 0.0,
+          "max": 366.0
+        },
+        "so2": {
+          "mean": 4.885664560817278,
+          "std": 2.991581183450026,
+          "median": 4.0,
+          "iqr": 3.0,
+          "q25": 3.0,
+          "q75": 6.0,
+          "min": 0.0,
+          "max": 81.0
+        },
+        "o3": {
+          "mean": 51.45871297412982,
+          "std": 39.34901161998171,
+          "median": 43.0,
+          "iqr": 54.0,
+          "q25": 21.0,
+          "q75": 75.0,
+          "min": 0.0,
+          "max": 422.0
+        },
+        "pressure": {
+          "mean": 1010.9060506980659,
+          "std": 6.622068575570788,
+          "median": 1011.0,
+          "iqr": 10.200000000000045,
+          "q25": 1005.9,
+          "q75": 1016.1,
+          "min": 988.8,
+          "max": 1029.4
+        },
+        "relative_humidity": {
+          "mean": 81.284604519774,
+          "std": 15.071070186353529,
+          "median": 86.0,
+          "iqr": 18.0,
+          "q25": 74.0,
+          "q75": 92.0,
+          "min": 13.0,
+          "max": 100.0
+        },
+        "temperature": {
+          "mean": 22.770727740656238,
+          "std": 5.067742274954361,
+          "median": 23.6,
+          "iqr": 7.799999999999997,
+          "q25": 19.1,
+          "q75": 26.9,
+          "min": 2.9,
+          "max": 35.6
+        },
+        "rainfall": {
+          "mean": 0.23197998152976967,
+          "std": 1.0006112351604497,
+          "median": 0.0,
+          "iqr": 0.1,
+          "q25": 0.0,
+          "q75": 0.1,
+          "min": 0.0,
+          "max": 61.8,
+          "log1p_mean": 0.12748058462863263,
+          "log1p_std": 0.3128629095495815
+        },
+        "wind_direction": {
+          "mean": 116.81054772381573,
+          "std": 80.03626404424737,
+          "median": 94.0,
+          "iqr": 119.0,
+          "q25": 61.0,
+          "q75": 180.0,
+          "min": 1.0,
+          "max": 360.0
+        },
+        "wind_speed": {
+          "mean": 3.5634202860169495,
+          "std": 1.706082588782948,
+          "median": 3.4,
+          "iqr": 2.4299999999999997,
+          "q25": 2.25,
+          "q75": 4.68,
+          "min": 0.0,
+          "max": 17.35
+        }
+      },
+      "stats_sha256": "8d38496fb6a9ddcf89d90ee38806add9d7b1056971a55778b6c939fd216d9eb9"
+    },
+    "hk-c": {
+      "config_id": "hk-c",
+      "channel_order": [
+        "pm25",
+        "pm10",
+        "no2",
+        "so2",
+        "o3",
+        "pressure",
+        "relative_humidity",
+        "temperature",
+        "rainfall",
+        "wind_direction",
+        "wind_speed",
+        "traffic_speed",
+        "traffic_congestion"
+      ],
+      "num_channels": 13,
+      "applied_transformations": [
+        "hk-traffic-double-aggregation-fix-v1"
+      ],
+      "fit_split": "train",
+      "num_train_windows": 294160,
+      "num_unique_train_station_hours": 294528,
+      "recomputed_traffic_valid_station_hours": {
+        "traffic_speed": 292144,
+        "traffic_congestion": 292144
+      },
+      "wind_speed_unit": "m/s",
+      "source_reuse_note": "Retains verified frozen Dataset v1.0 stats for untouched channels 0..10; recomputes traffic_speed and traffic_congestion strictly on unique train station-hours after runtime corrections.",
+      "channels": {
+        "pm25": {
+          "mean": 18.400673764300944,
+          "std": 12.546828787735526,
+          "median": 16.0,
+          "iqr": 15.0,
+          "q25": 9.0,
+          "q75": 24.0,
+          "min": 0.0,
+          "max": 167.0
+        },
+        "pm10": {
+          "mean": 31.188498146268646,
+          "std": 20.039736753423234,
+          "median": 27.0,
+          "iqr": 25.0,
+          "q25": 16.0,
+          "q75": 41.0,
+          "min": 0.0,
+          "max": 241.0
+        },
+        "no2": {
+          "mean": 43.72960515994073,
+          "std": 32.017779336769706,
+          "median": 36.0,
+          "iqr": 39.0,
+          "q25": 20.0,
+          "q75": 59.0,
+          "min": 0.0,
+          "max": 366.0
+        },
+        "so2": {
+          "mean": 4.885664560817278,
+          "std": 2.991581183450026,
+          "median": 4.0,
+          "iqr": 3.0,
+          "q25": 3.0,
+          "q75": 6.0,
+          "min": 0.0,
+          "max": 81.0
+        },
+        "o3": {
+          "mean": 51.45871297412982,
+          "std": 39.34901161998171,
+          "median": 43.0,
+          "iqr": 54.0,
+          "q25": 21.0,
+          "q75": 75.0,
+          "min": 0.0,
+          "max": 422.0
+        },
+        "pressure": {
+          "mean": 1010.9060506980659,
+          "std": 6.622068575570788,
+          "median": 1011.0,
+          "iqr": 10.200000000000045,
+          "q25": 1005.9,
+          "q75": 1016.1,
+          "min": 988.8,
+          "max": 1029.4
+        },
+        "relative_humidity": {
+          "mean": 81.284604519774,
+          "std": 15.071070186353529,
+          "median": 86.0,
+          "iqr": 18.0,
+          "q25": 74.0,
+          "q75": 92.0,
+          "min": 13.0,
+          "max": 100.0
+        },
+        "temperature": {
+          "mean": 22.770727740656238,
+          "std": 5.067742274954361,
+          "median": 23.6,
+          "iqr": 7.799999999999997,
+          "q25": 19.1,
+          "q75": 26.9,
+          "min": 2.9,
+          "max": 35.6
+        },
+        "rainfall": {
+          "mean": 0.23197998152976967,
+          "std": 1.0006112351604497,
+          "median": 0.0,
+          "iqr": 0.1,
+          "q25": 0.0,
+          "q75": 0.1,
+          "min": 0.0,
+          "max": 61.8,
+          "log1p_mean": 0.12748058462863263,
+          "log1p_std": 0.3128629095495815
+        },
+        "wind_direction": {
+          "mean": 116.81054772381573,
+          "std": 80.03626404424737,
+          "median": 94.0,
+          "iqr": 119.0,
+          "q25": 61.0,
+          "q75": 180.0,
+          "min": 1.0,
+          "max": 360.0
+        },
+        "wind_speed": {
+          "mean": 3.5634202860169495,
+          "std": 1.706082588782948,
+          "median": 3.4,
+          "iqr": 2.4299999999999997,
+          "q25": 2.25,
+          "q75": 4.68,
+          "min": 0.0,
+          "max": 17.35
+        },
+        "traffic_speed": {
+          "mean": 61.938279870410526,
+          "std": 5.2141148449835875,
+          "median": 62.650001525878906,
+          "iqr": 5.600002288818359,
+          "q25": 59.47999954223633,
+          "q75": 65.08000183105469,
+          "min": 34.7599983215332,
+          "max": 77.86000061035156
+        },
+        "traffic_congestion": {
+          "mean": 0.11941440305441967,
+          "std": 0.062180211858302165,
+          "median": 0.10750000178813934,
+          "iqr": 0.06619999557733536,
+          "q25": 0.08240000158548355,
+          "q75": 0.1485999971628189,
+          "min": 0.0,
+          "max": 0.5367000102996826
+        }
+      },
+      "stats_sha256": "cbc7426e1700be163238e463df534dd69348e07c4fe95198c5e8388a4b75a1a6"
+    },
+    "hk-c-local-mask-v1": {
+      "config_id": "hk-c-local-mask-v1",
+      "channel_order": [
+        "pm25",
+        "pm10",
+        "no2",
+        "so2",
+        "o3",
+        "pressure",
+        "relative_humidity",
+        "temperature",
+        "rainfall",
+        "wind_direction",
+        "wind_speed",
+        "traffic_speed",
+        "traffic_congestion"
+      ],
+      "num_channels": 13,
+      "applied_transformations": [
+        "hk-traffic-double-aggregation-fix-v1",
+        "hk-local-radius-traffic-mask-v1"
+      ],
+      "fit_split": "train",
+      "num_train_windows": 294160,
+      "num_unique_train_station_hours": 294528,
+      "recomputed_traffic_valid_station_hours": {
+        "traffic_speed": 200849,
+        "traffic_congestion": 200849
+      },
+      "wind_speed_unit": "m/s",
+      "source_reuse_note": "Retains verified frozen Dataset v1.0 stats for untouched channels 0..10; recomputes traffic_speed and traffic_congestion strictly on unique train station-hours after runtime corrections.",
+      "channels": {
+        "pm25": {
+          "mean": 18.400673764300944,
+          "std": 12.546828787735526,
+          "median": 16.0,
+          "iqr": 15.0,
+          "q25": 9.0,
+          "q75": 24.0,
+          "min": 0.0,
+          "max": 167.0
+        },
+        "pm10": {
+          "mean": 31.188498146268646,
+          "std": 20.039736753423234,
+          "median": 27.0,
+          "iqr": 25.0,
+          "q25": 16.0,
+          "q75": 41.0,
+          "min": 0.0,
+          "max": 241.0
+        },
+        "no2": {
+          "mean": 43.72960515994073,
+          "std": 32.017779336769706,
+          "median": 36.0,
+          "iqr": 39.0,
+          "q25": 20.0,
+          "q75": 59.0,
+          "min": 0.0,
+          "max": 366.0
+        },
+        "so2": {
+          "mean": 4.885664560817278,
+          "std": 2.991581183450026,
+          "median": 4.0,
+          "iqr": 3.0,
+          "q25": 3.0,
+          "q75": 6.0,
+          "min": 0.0,
+          "max": 81.0
+        },
+        "o3": {
+          "mean": 51.45871297412982,
+          "std": 39.34901161998171,
+          "median": 43.0,
+          "iqr": 54.0,
+          "q25": 21.0,
+          "q75": 75.0,
+          "min": 0.0,
+          "max": 422.0
+        },
+        "pressure": {
+          "mean": 1010.9060506980659,
+          "std": 6.622068575570788,
+          "median": 1011.0,
+          "iqr": 10.200000000000045,
+          "q25": 1005.9,
+          "q75": 1016.1,
+          "min": 988.8,
+          "max": 1029.4
+        },
+        "relative_humidity": {
+          "mean": 81.284604519774,
+          "std": 15.071070186353529,
+          "median": 86.0,
+          "iqr": 18.0,
+          "q25": 74.0,
+          "q75": 92.0,
+          "min": 13.0,
+          "max": 100.0
+        },
+        "temperature": {
+          "mean": 22.770727740656238,
+          "std": 5.067742274954361,
+          "median": 23.6,
+          "iqr": 7.799999999999997,
+          "q25": 19.1,
+          "q75": 26.9,
+          "min": 2.9,
+          "max": 35.6
+        },
+        "rainfall": {
+          "mean": 0.23197998152976967,
+          "std": 1.0006112351604497,
+          "median": 0.0,
+          "iqr": 0.1,
+          "q25": 0.0,
+          "q75": 0.1,
+          "min": 0.0,
+          "max": 61.8,
+          "log1p_mean": 0.12748058462863263,
+          "log1p_std": 0.3128629095495815
+        },
+        "wind_direction": {
+          "mean": 116.81054772381573,
+          "std": 80.03626404424737,
+          "median": 94.0,
+          "iqr": 119.0,
+          "q25": 61.0,
+          "q75": 180.0,
+          "min": 1.0,
+          "max": 360.0
+        },
+        "wind_speed": {
+          "mean": 3.5634202860169495,
+          "std": 1.706082588782948,
+          "median": 3.4,
+          "iqr": 2.4299999999999997,
+          "q25": 2.25,
+          "q75": 4.68,
+          "min": 0.0,
+          "max": 17.35
+        },
+        "traffic_speed": {
+          "mean": 61.93251571872552,
+          "std": 5.795343908286387,
+          "median": 62.77000045776367,
+          "iqr": 6.429996490478516,
+          "q25": 59.060001373291016,
+          "q75": 65.48999786376953,
+          "min": 34.7599983215332,
+          "max": 77.86000061035156
+        },
+        "traffic_congestion": {
+          "mean": 0.11876693881143532,
+          "std": 0.0699129373126369,
+          "median": 0.10360000282526016,
+          "iqr": 0.07820000499486923,
+          "q25": 0.0778999999165535,
+          "q75": 0.15610000491142273,
+          "min": 0.0,
+          "max": 0.5367000102996826
+        }
+      },
+      "stats_sha256": "d59f388454e638241884d59a89f0e54845b61b5866bef4c5d7a319a53b5b0bca"
+    },
+    "hk-v1.0-raw": {
+      "config_id": "hk-v1.0-raw",
+      "channel_order": [
+        "pm25",
+        "pm10",
+        "no2",
+        "so2",
+        "o3",
+        "pressure",
+        "relative_humidity",
+        "temperature",
+        "rainfall",
+        "wind_direction",
+        "wind_speed",
+        "traffic_speed",
+        "traffic_congestion"
+      ],
+      "num_channels": 13,
+      "applied_transformations": [],
+      "fit_split": "train",
+      "num_train_windows": 294528,
+      "wind_speed_unit": "m/s",
+      "source_reuse_note": "Preserves verified Dataset v1.0 normalization_stats.json values verbatim for untouched channels.",
+      "channels": {
+        "pm25": {
+          "mean": 18.400673764300944,
+          "std": 12.546828787735526,
+          "median": 16.0,
+          "iqr": 15.0,
+          "q25": 9.0,
+          "q75": 24.0,
+          "min": 0.0,
+          "max": 167.0
+        },
+        "pm10": {
+          "mean": 31.188498146268646,
+          "std": 20.039736753423234,
+          "median": 27.0,
+          "iqr": 25.0,
+          "q25": 16.0,
+          "q75": 41.0,
+          "min": 0.0,
+          "max": 241.0
+        },
+        "no2": {
+          "mean": 43.72960515994073,
+          "std": 32.017779336769706,
+          "median": 36.0,
+          "iqr": 39.0,
+          "q25": 20.0,
+          "q75": 59.0,
+          "min": 0.0,
+          "max": 366.0
+        },
+        "so2": {
+          "mean": 4.885664560817278,
+          "std": 2.991581183450026,
+          "median": 4.0,
+          "iqr": 3.0,
+          "q25": 3.0,
+          "q75": 6.0,
+          "min": 0.0,
+          "max": 81.0
+        },
+        "o3": {
+          "mean": 51.45871297412982,
+          "std": 39.34901161998171,
+          "median": 43.0,
+          "iqr": 54.0,
+          "q25": 21.0,
+          "q75": 75.0,
+          "min": 0.0,
+          "max": 422.0
+        },
+        "pressure": {
+          "mean": 1010.9060506980659,
+          "std": 6.622068575570788,
+          "median": 1011.0,
+          "iqr": 10.200000000000045,
+          "q25": 1005.9,
+          "q75": 1016.1,
+          "min": 988.8,
+          "max": 1029.4
+        },
+        "relative_humidity": {
+          "mean": 81.284604519774,
+          "std": 15.071070186353529,
+          "median": 86.0,
+          "iqr": 18.0,
+          "q25": 74.0,
+          "q75": 92.0,
+          "min": 13.0,
+          "max": 100.0
+        },
+        "temperature": {
+          "mean": 22.770727740656238,
+          "std": 5.067742274954361,
+          "median": 23.6,
+          "iqr": 7.799999999999997,
+          "q25": 19.1,
+          "q75": 26.9,
+          "min": 2.9,
+          "max": 35.6
+        },
+        "rainfall": {
+          "mean": 0.23197998152976967,
+          "std": 1.0006112351604497,
+          "median": 0.0,
+          "iqr": 0.1,
+          "q25": 0.0,
+          "q75": 0.1,
+          "min": 0.0,
+          "max": 61.8,
+          "log1p_mean": 0.12748058462863263,
+          "log1p_std": 0.3128629095495815
+        },
+        "wind_direction": {
+          "mean": 116.81054772381573,
+          "std": 80.03626404424737,
+          "median": 94.0,
+          "iqr": 119.0,
+          "q25": 61.0,
+          "q75": 180.0,
+          "min": 1.0,
+          "max": 360.0
+        },
+        "wind_speed": {
+          "mean": 3.5634202860169495,
+          "std": 1.706082588782948,
+          "median": 3.4,
+          "iqr": 2.4299999999999997,
+          "q25": 2.25,
+          "q75": 4.68,
+          "min": 0.0,
+          "max": 17.35
+        },
+        "traffic_speed": {
+          "mean": 62.028018951416016,
+          "std": 5.7545061111450195,
+          "median": 62.65999984741211,
+          "iqr": 5.609996795654297,
+          "q25": 59.47999954223633,
+          "q75": 65.08999633789062,
+          "min": 34.7599983215332,
+          "max": 146.66000366210938
+        },
+        "traffic_congestion": {
+          "mean": 0.1196133941411972,
+          "std": 0.06258144974708557,
+          "median": 0.10760000348091125,
+          "iqr": 0.066600002348423,
+          "q25": 0.08240000158548355,
+          "q75": 0.14900000393390656,
+          "min": 0.0,
+          "max": 0.7958999872207642
+        }
+      },
+      "stats_sha256": "dd6ad7b1c7dad2a961c22860e6b8a2d265322c8234d3e94bbb5c2e35f2911ec2"
+    }
+  }
+}

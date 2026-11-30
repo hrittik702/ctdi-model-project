@@ -38,6 +38,7 @@ PROJECT_ROOT = Path(__file__).parents[1]
 EXPERIMENTS_DIR = PROJECT_ROOT / "data" / "interim" / "experiments"
 WINDOWS_DIR = PROJECT_ROOT / "data" / "interim" / "windows"
 RAW_DIR = PROJECT_ROOT / "data" / "raw"
+FINAL_DIR = PROJECT_ROOT / "data" / "final" / "CTDI_AirPollution_TrainingDataset_v1.0"
 
 
 def test_qc01_no_duplicate_window_ids():
@@ -75,9 +76,12 @@ def test_qc03_chronological_ordering():
 
 def test_qc04_and_05_window_dimensions_and_channel_ordering():
     """Checks 4 & 5: Shape (24, 13) and channel order with rainfall at index 8."""
-    df_win = pd.read_parquet(WINDOWS_DIR / "24h_windows.parquet")
+    interim_win_path = WINDOWS_DIR / "24h_windows.parquet"
+    source_path = interim_win_path if interim_win_path.exists() else (FINAL_DIR / "train" / "X_train.parquet")
+    df_win = pd.read_parquet(source_path)
     row = df_win.iloc[0]
-    
+    assert int(row["window_id"]) == 0, f"Expected window_id 0 at row 0, got {row['window_id']}"
+
     # Check 13 columns present
     for idx, ch in enumerate(CANONICAL_13_CHANNELS):
         assert ch in row, f"Channel {ch} missing from window!"
@@ -175,15 +179,27 @@ def test_qc11_deterministic_mask_regeneration():
 
 
 def test_qc12_raw_data_immutability():
-    """Check 12: Cryptographic immutability of data/raw/."""
-    raw_files = list(RAW_DIR.rglob("*"))
-    actual_files = [f for f in raw_files if f.is_file()]
-    assert len(actual_files) == 683, f"Expected 683 raw files, found {len(actual_files)}"
+    """Check 12: Manifest-backed cryptographic immutability of data/raw/.
 
-    # Check key primary hash
-    epd_path = RAW_DIR / "air_quality" / "epd_air_quality_2019_2021_hourly.csv"
-    h = hashlib.sha256(epd_path.read_bytes()).hexdigest()
-    assert h == "f2b1b46a9c8e69e2f18077fac4c4d4f664cb24162523dc978219d82c225b57b2", "Air quality raw CSV was modified!"
+    Historical local baseline counted 683 files when gitignored [REJECTED] archive
+    ATC_TRAFFIC_DATA.zip (*.zip) sat in data/raw/traffic/. Authoritative tracked
+    raw inventory contains 682 immutable files matching HEAD and source_manifest.json.
+    """
+    from src.preprocessing.build_provenance import verify_raw_manifest
+
+    raw_manifest_path = PROJECT_ROOT / "data" / "interim" / "metadata" / "raw_data_sha256_manifest.json"
+    summary = verify_raw_manifest(
+        raw_dir=RAW_DIR,
+        manifest_json=raw_manifest_path,
+        source_manifest_json=RAW_DIR / "source_manifest.json",
+    )
+    assert summary["tracked_files_verified"] == 682, f"Expected 682 verified raw files, got {summary}"
+    assert summary["missing"] == [], f"Missing raw files: {summary['missing']}"
+    assert summary["modified"] == [], f"Modified raw files: {summary['modified']}"
+    assert summary["unexpected"] == [], f"Unexpected raw files: {summary['unexpected']}"
+    assert summary["source_manifest_mismatches"] == [], (
+        f"Source manifest SHA-256 mismatch: {summary['source_manifest_mismatches']}"
+    )
 
 
 def test_qc13_artifact_test_benchmark_masks_integrity():
@@ -211,9 +227,21 @@ def test_qc13_artifact_test_benchmark_masks_integrity():
     ]
     assert list(df_bench.columns) == expected_cols, f"Columns mismatch: {list(df_bench.columns)}"
 
-    # Load matching natural masks
-    df_nat = pd.read_parquet(WINDOWS_DIR / "missingness_masks.parquet", columns=["window_id"] + POLLUTANT_CHANNELS)
-    df_nat_test = df_nat[df_nat["window_id"].isin(df_bench["window_id"])].sort_values("window_id")
+    # Load matching natural masks (equivalent test partition masks in frozen package if interim masks were purged)
+    interim_masks_path = WINDOWS_DIR / "missingness_masks.parquet"
+    if interim_masks_path.exists():
+        df_nat = pd.read_parquet(interim_masks_path, columns=["window_id"] + POLLUTANT_CHANNELS)
+        df_nat_test = df_nat[df_nat["window_id"].isin(df_bench["window_id"])].sort_values("window_id")
+    else:
+        df_nat_test = pd.read_parquet(
+            FINAL_DIR / "test" / "M_natural_test.parquet",
+            columns=["window_id"] + POLLUTANT_CHANNELS,
+        ).sort_values("window_id")
+        assert len(df_nat_test) == len(df_bench) == 62224
+        assert np.array_equal(
+            df_nat_test["window_id"].to_numpy(),
+            df_bench["window_id"].sort_values().to_numpy(),
+        )
     df_bench_sorted = df_bench.sort_values("window_id")
 
     # Stack natural masks for criteria pollutants into (N, 120)

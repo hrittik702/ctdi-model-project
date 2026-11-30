@@ -145,11 +145,11 @@ const RESEARCH_OVERVIEW_CARDS = [
   },
   {
     id: 'feature-channels',
-    title: 'Feature Channels',
-    primaryValue: '13',
+    title: 'Default HK Config (hk-b)',
+    primaryValue: '11',
     primaryUnit: 'channels',
-    supportingLine1: '5 air quality · 6 meteorology',
-    supportingLine2: '2 traffic context',
+    supportingLine1: '5 pollutants · 6 ERA5 meteorology',
+    supportingLine2: '13 source channels (hk-c ablation)',
     Icon: FeatureChannelsIcon
   },
   {
@@ -157,7 +157,7 @@ const RESEARCH_OVERVIEW_CARDS = [
     title: 'Corpus Windows',
     primaryValue: '420,496',
     primaryUnit: 'windows',
-    supportingLine1: '24-hour sequences',
+    supportingLine1: '418,992 active · 1,504 buffer',
     supportingLine2: '294k train · 62.6k val · 62.2k test',
     Icon: CorpusWindowsIcon
   },

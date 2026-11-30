@@ -1,20 +1,20 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 
-// API Service & Canonical Data Contract
 import api from './services/api';
 import windowCache from './services/windowCache';
 import {
   HONG_KONG_STATIONS,
   CANONICAL_CHANNELS,
-  DATASET_METADATA
+  DATASET_CONFIGURATIONS,
+  DEFAULT_CONFIG_ID,
+  DEFAULT_CAPABILITIES_FALLBACK,
+  getChannelsForConfig
 } from './constants/datasetContract';
 
-// Shell & Navigation Components
 import Sidebar from './components/Sidebar';
 import TopNavbar from './components/TopNavbar';
 import KpiRow from './components/KpiRow';
 
-// Views
 import TrajectoryExplorerView from './views/TrajectoryExplorerView';
 import MultiPollutantView from './views/MultiPollutantView';
 import BenchmarkView from './views/BenchmarkView';
@@ -25,18 +25,15 @@ import ExperimentHistoryView from './views/ExperimentHistoryView';
 import ModelComparisonLabView from './views/ModelComparisonLabView';
 import SettingsView from './views/SettingsView';
 
-// Modals
 import GlobalSearchModal from './components/GlobalSearchModal';
 import ExportModal from './components/ExportModal';
 import ModelConfigModal from './components/ModelConfigModal';
 import HelpModal from './components/HelpModal';
 
 export default function App() {
-  // Theme state: dark / light
   const [theme, setTheme] = useState(() => localStorage.getItem('ctdi_theme') || 'dark');
   const isDark = theme === 'dark';
 
-  // Navigation & Shell state
   const [currentTab, setCurrentTab] = useState(() => {
     const hash = window.location.hash ? window.location.hash.replace('#', '') : '';
     return hash || 'dashboard';
@@ -44,13 +41,12 @@ export default function App() {
   useEffect(() => {
     const handleHash = () => {
       const hash = window.location.hash.replace('#', '');
-      if (hash) {
-        setCurrentTab(hash);
-      }
+      if (hash) setCurrentTab(hash);
     };
     window.addEventListener('hashchange', handleHash);
     return () => window.removeEventListener('hashchange', handleHash);
   }, []);
+
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
@@ -59,19 +55,20 @@ export default function App() {
     }
     return false;
   });
-  const [isPresentationMode, setIsPresentationMode] = useState(false);
+  const [isPresentationMode] = useState(false);
 
-  // Modal dialog states
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [isModelConfigOpen, setIsModelConfigOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
 
-  // Backend data states (Aligned to Hong Kong 16 Stations & 13 Channels)
+  // Authoritative Hong Kong state (Default configuration: hk-b, 11 channels)
+  const [selectedConfig, setSelectedConfig] = useState(DEFAULT_CONFIG_ID);
+  const [configurations, setConfigurations] = useState(DATASET_CONFIGURATIONS);
+  const [capabilities, setCapabilities] = useState(DEFAULT_CAPABILITIES_FALLBACK);
   const [metadata, setMetadata] = useState(null);
   const [stations, setStations] = useState(HONG_KONG_STATIONS);
   const [selectedStation, setSelectedStation] = useState('CW');
-  const [activeModel, setActiveModel] = useState('ctdi_cnn_transformer');
   const [metrics, setMetrics] = useState([]);
   const [pollutantMetrics, setPollutantMetrics] = useState({});
   const [experiments, setExperiments] = useState([]);
@@ -79,30 +76,44 @@ export default function App() {
   const [healthInfo, setHealthInfo] = useState(null);
   const [backendOnline, setBackendOnline] = useState(false);
 
-  // Trajectory exploration state (Station-local window index: 0 to 26,280)
   const [sampleIdx, setSampleIdx] = useState(() => {
     const p = new URLSearchParams(window.location.search).get('sample');
     return p !== null && !isNaN(Number(p)) ? Number(p) : 0;
   });
   const [targetPollutant, setTargetPollutant] = useState('PM2.5');
   const [sampleData, setSampleData] = useState(null);
+  const [sampleError, setSampleError] = useState(null);
   const [isLoadingSample, setIsLoadingSample] = useState(false);
 
-  const availableChannels = metadata?.pollutants || CANONICAL_CHANNELS.map(c => c.name);
+  const activeChannelsList = useMemo(() => {
+    if (metadata?.channels?.length > 0) return metadata.channels;
+    return getChannelsForConfig(selectedConfig);
+  }, [metadata, selectedConfig]);
+
+  const availableChannels = useMemo(
+    () => activeChannelsList.map(c => c.name),
+    [activeChannelsList]
+  );
   const totalWindowCount = metadata?.station_windows || 26281;
 
-  // Visibility toggles for curve series
+  // Reset targetPollutant to PM2.5 if user switched to a configuration that excludes the selected channel
+  useEffect(() => {
+    if (availableChannels.length > 0 && !availableChannels.includes(targetPollutant)) {
+      setTargetPollutant(availableChannels[0]);
+    }
+  }, [availableChannels, targetPollutant]);
+
   const [visibleModels, setVisibleModels] = useState({
     groundTruth: true,
     observed: true,
     hiddenTarget: true,
-    transformer: false, // Model imputation series
+    transformer: false,
     linear: false,
     knn: false,
     mlp: false
   });
 
-  // Live simulation sandbox state
+  // Live simulation sandbox state (truthfully gated until Phase 4C-0)
   const [liveRate, setLiveRate] = useState(0.30);
   const [liveMechanism, setLiveMechanism] = useState('random');
   const [liveSeed, setLiveSeed] = useState(42);
@@ -110,7 +121,6 @@ export default function App() {
   const [liveLoading, setLiveLoading] = useState(false);
   const [liveStep, setLiveStep] = useState('');
 
-  // Synchronize theme with documentElement
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 'dark') {
@@ -121,9 +131,7 @@ export default function App() {
     localStorage.setItem('ctdi_theme', theme);
   }, [theme]);
 
-  const toggleTheme = () => {
-    setTheme(prev => (prev === 'dark' ? 'light' : 'dark'));
-  };
+  const toggleTheme = () => setTheme(prev => (prev === 'dark' ? 'light' : 'dark'));
 
   const toggleSidebar = () => {
     setIsSidebarCollapsed(prev => {
@@ -133,12 +141,10 @@ export default function App() {
     });
   };
 
-  // Keyboard shortcuts: Ctrl+K (Search) & Ctrl+B (Sidebar toggle)
   useEffect(() => {
     const handleKeyDown = (e) => {
       const isMac = typeof navigator !== 'undefined' && navigator.platform?.toUpperCase().indexOf('MAC') >= 0;
       const modifier = isMac ? e.metaKey : e.ctrlKey;
-
       if (modifier && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setIsSearchOpen(prev => !prev);
@@ -152,50 +158,46 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Poll health and fetch initial metadata & global metrics on mount
   const loadInitialData = useCallback(async () => {
     try {
       const initialStation = selectedStation || 'CW';
-      const [health, stnsRes, meta, metList, polMets, exps, config] = await Promise.all([
+      const [health, capRes, cfgRes, stnsRes, meta, metList, polMets, exps, config] = await Promise.all([
         api.getHealth(initialStation),
+        api.getCapabilities(),
+        api.getConfigurations(),
         api.getStations(),
-        api.getMetadata(initialStation),
+        api.getMetadata(initialStation, selectedConfig),
         api.getMetrics(initialStation),
         api.getPollutantMetrics(initialStation),
         api.getExperiments(),
-        api.getModelConfig(initialStation)
+        api.getModelConfig(initialStation, selectedConfig)
       ]);
 
       setHealthInfo(health);
       setBackendOnline(health.status === 'ok');
-
-      if (stnsRes?.stations) {
-        setStations(stnsRes.stations);
-      }
+      if (capRes?.capabilities) setCapabilities(capRes.capabilities);
+      if (cfgRes?.configurations?.length > 0) setConfigurations(cfgRes.configurations);
+      if (stnsRes?.stations) setStations(stnsRes.stations);
       setMetadata(meta);
       setMetrics(metList || []);
       setPollutantMetrics(polMets || {});
       setExperiments(exps || []);
       setModelConfig(config);
-
-      if (meta?.pollutants?.length > 0) {
-        setTargetPollutant(prev => prev || meta.pollutants[0]);
-      }
     } catch (err) {
       console.warn('Initial data load completed with fallbacks:', err);
       setBackendOnline(false);
     }
-  }, []);
+  }, [selectedConfig]);
 
   useEffect(() => {
     loadInitialData();
   }, [loadInitialData]);
 
-  // Periodic health polling
   useEffect(() => {
     const interval = setInterval(async () => {
       try {
         const health = await api.getHealth(selectedStation);
+        setHealthInfo(health);
         setBackendOnline(health.status === 'ok');
       } catch {
         setBackendOnline(false);
@@ -204,15 +206,14 @@ export default function App() {
     return () => clearInterval(interval);
   }, [selectedStation]);
 
-  // Handle station selection
   const handleSelectStation = async (stationId) => {
     setSelectedStation(stationId);
     try {
       await api.selectStation(stationId);
       const [newHealth, newMeta, newConfig] = await Promise.all([
         api.getHealth(stationId),
-        api.getMetadata(stationId),
-        api.getModelConfig(stationId)
+        api.getMetadata(stationId, selectedConfig),
+        api.getModelConfig(stationId, selectedConfig)
       ]);
       setHealthInfo(newHealth);
       setMetadata(newMeta);
@@ -222,46 +223,49 @@ export default function App() {
     }
   };
 
-  // Handle active model selection
-  const handleSelectActiveModel = async (modelId) => {
-    setActiveModel(modelId);
+  const handleSelectConfig = async (nextConfigId) => {
+    setSelectedConfig(nextConfigId);
     try {
-      await api.selectActiveModel(modelId);
-      const newConfig = await api.getModelConfig(selectedStation);
+      const [newMeta, newConfig] = await Promise.all([
+        api.getMetadata(selectedStation, nextConfigId),
+        api.getModelConfig(selectedStation, nextConfigId)
+      ]);
+      setMetadata(newMeta);
       setModelConfig(newConfig);
     } catch (err) {
-      console.warn('Failed to switch active model:', err);
+      console.warn('Failed to switch dataset configuration:', err);
     }
   };
 
-  // Fetch sample telemetry with predictive cache & neighbor preloading (±1h, ±24h, ±48h)
+  // Fetch sample telemetry with configuration-isolated cache & explicit purged-buffer error handling
   useEffect(() => {
     let isMounted = true;
-
-    // 1. Check if sample is already in memory
-    const cached = windowCache.get(selectedStation, sampleIdx);
+    const cached = windowCache.get(selectedStation, sampleIdx, selectedConfig);
     if (cached) {
       setSampleData(cached);
+      setSampleError(null);
       setIsLoadingSample(false);
-      // Preload 1 day before/after (-24h, +24h), 2 days before/after (-48h, +48h), and adjacent steps
-      windowCache.preloadNeighbors(sampleIdx, selectedStation, totalWindowCount);
+      windowCache.preloadNeighbors(sampleIdx, selectedStation, totalWindowCount, selectedConfig);
       return;
     }
 
-    // 2. Cache miss: fetch asynchronously and populate cache
     async function fetchSample() {
       setIsLoadingSample(true);
       try {
-        const data = await windowCache.fetchSample(sampleIdx, selectedStation);
+        const data = await windowCache.fetchSample(sampleIdx, selectedStation, sampleIdx, selectedConfig);
         if (isMounted) {
           setSampleData(data);
-          // Preload neighbors after cache miss resolves
-          windowCache.preloadNeighbors(sampleIdx, selectedStation, totalWindowCount);
+          setSampleError(null);
+          windowCache.preloadNeighbors(sampleIdx, selectedStation, totalWindowCount, selectedConfig);
         }
       } catch (err) {
-        console.error(`Failed to fetch sample ${sampleIdx} for station ${selectedStation}:`, err);
         if (isMounted) {
           setSampleData(null);
+          setSampleError({
+            message: err?.message || `Sample ${sampleIdx} unavailable.`,
+            status: err?.status || 0,
+            detail: err?.data?.detail || null
+          });
         }
       } finally {
         if (isMounted) {
@@ -273,18 +277,12 @@ export default function App() {
     return () => {
       isMounted = false;
     };
-  }, [sampleIdx, selectedStation, totalWindowCount]);
+  }, [sampleIdx, selectedStation, selectedConfig, totalWindowCount]);
 
-  // Execute live model inference with progress feedback
   const handleRunLiveImpute = async () => {
     setLiveLoading(true);
-    setLiveStep('Preparing 24h sample tensor...');
+    setLiveStep('Checking backend model capability...');
     try {
-      await new Promise(r => setTimeout(r, 120));
-      setLiveStep(`Applying ${liveMechanism.toUpperCase()} corruption (${Math.round(liveRate * 100)}%)...`);
-      await new Promise(r => setTimeout(r, 150));
-      setLiveStep('Preparing model inference...');
-      
       const res = await api.liveImpute({
         sampleIdx,
         missingRate: liveRate,
@@ -292,18 +290,16 @@ export default function App() {
         seed: liveSeed,
         station: selectedStation
       });
-
       setLiveStep('Complete');
       setLiveResult(res);
     } catch (err) {
-      console.error('Live imputation execution state:', err);
-      setLiveStep('Model checkpoint unavailable.');
+      setLiveResult(null);
+      setLiveStep(err?.message || 'Model not implemented. Available after Phase 4C-0.');
     } finally {
       setLiveLoading(false);
     }
   };
 
-  // Build chart dataset for the active trajectory view (memoized to prevent re-mapping on scroll)
   const channelObj = useMemo(() => {
     return CANONICAL_CHANNELS.find(c => c.name === targetPollutant || c.label === targetPollutant) || CANONICAL_CHANNELS[0];
   }, [targetPollutant]);
@@ -315,7 +311,8 @@ export default function App() {
     return sampleData.hours.map((hour, i) => {
       const isObs = pData?.observed_mask?.[i] === 1;
       const isEval = pData?.eval_mask?.[i] === 1;
-      const actualVal = pData?.actual?.[i];
+      const rawActual = pData?.actual?.[i];
+      const actualVal = rawActual !== null && rawActual !== undefined && Number.isFinite(rawActual) ? rawActual : null;
       const rawTimestamp = sampleData.timestamps?.[i] || '';
       const clockTime = rawTimestamp.includes(' ') ? rawTimestamp.split(' ')[1] : `H${hour}`;
       const datePart = rawTimestamp.includes(' ') ? rawTimestamp.split(' ')[0] : '';
@@ -330,9 +327,9 @@ export default function App() {
         unit: channelUnit,
         pollutantName: targetPollutant,
         actual: actualVal,
-        observed: isObs ? actualVal : null,
-        hiddenTarget: isEval ? actualVal : null,
-        naturalMissing: !isObs ? actualVal : null,
+        observed: isObs && actualVal !== null ? actualVal : null,
+        hiddenTarget: isEval && actualVal !== null ? actualVal : null,
+        naturalMissing: !isObs ? 0 : null,
         isNaturalMissing: !isObs,
         transformer: pData?.transformer?.[i] ?? null,
         linear: pData?.linear?.[i] ?? null,
@@ -342,22 +339,19 @@ export default function App() {
     });
   }, [sampleData, targetPollutant, channelUnit]);
 
-  // Theme-aware Recharts styling tokens
   const gridStroke = isDark ? 'rgba(255, 255, 255, 0.08)' : '#e2e8f0';
   const axisStroke = isDark ? '#71717a' : '#94a3b8';
 
-  // Curve series definitions for interactive legend chips (memoized by theme)
   const curveSeries = useMemo(() => [
     { key: 'observed', label: 'Observed Points', dotColor: 'bg-blue-500', activeStyle: isDark ? 'bg-blue-950/60 text-blue-300 border-blue-800' : 'bg-blue-50 text-blue-700 border-blue-200 shadow-xs' },
     { key: 'groundTruth', label: 'Ground Truth Line', dotColor: isDark ? 'bg-zinc-200' : 'bg-slate-900', activeStyle: isDark ? 'bg-zinc-800 text-zinc-100 border-zinc-700' : 'bg-slate-900 text-white border-slate-900 shadow-xs' },
     { key: 'hiddenTarget', label: 'Natural Missing Dropout', dotColor: 'bg-red-500', activeStyle: isDark ? 'bg-red-950/60 text-red-300 border-red-800' : 'bg-red-50 text-red-700 border-red-200 shadow-xs' },
-    { key: 'transformer', label: 'CTDI Imputer', dotColor: 'bg-emerald-500', activeStyle: isDark ? 'bg-emerald-950/60 text-emerald-300 border-emerald-800 font-bold' : 'bg-emerald-50 text-emerald-800 border-emerald-300 font-bold shadow-xs' },
-    { key: 'linear', label: 'Linear Baseline', dotColor: 'bg-amber-500', activeStyle: isDark ? 'bg-amber-950/60 text-amber-300 border-amber-800' : 'bg-amber-50 text-amber-800 border-amber-300 shadow-xs' },
-    { key: 'knn', label: 'KNN Baseline', dotColor: 'bg-purple-500', activeStyle: isDark ? 'bg-purple-950/60 text-purple-300 border-purple-800' : 'bg-purple-50 text-purple-700 border-purple-200' },
-    { key: 'mlp', label: 'MLP Baseline', dotColor: 'bg-cyan-500', activeStyle: isDark ? 'bg-cyan-950/60 text-cyan-300 border-cyan-800' : 'bg-cyan-50 text-cyan-700 border-cyan-200' }
+    { key: 'transformer', label: 'HK CTDI (Phase 4C-0)', dotColor: 'bg-emerald-500', activeStyle: isDark ? 'bg-emerald-950/60 text-emerald-300 border-emerald-800 font-bold' : 'bg-emerald-50 text-emerald-800 border-emerald-300 font-bold shadow-xs' },
+    { key: 'linear', label: 'Linear Baseline (Phase 4C-0)', dotColor: 'bg-amber-500', activeStyle: isDark ? 'bg-amber-950/60 text-amber-300 border-amber-800' : 'bg-amber-50 text-amber-800 border-amber-300 shadow-xs' },
+    { key: 'knn', label: 'Spatial KNN (Phase 4C-0)', dotColor: 'bg-purple-500', activeStyle: isDark ? 'bg-purple-950/60 text-purple-300 border-purple-800' : 'bg-purple-50 text-purple-700 border-purple-200' },
+    { key: 'mlp', label: 'MLP Baseline (Phase 4C-0)', dotColor: 'bg-cyan-500', activeStyle: isDark ? 'bg-cyan-950/60 text-cyan-300 border-cyan-800' : 'bg-cyan-50 text-cyan-700 border-cyan-200' }
   ], [isDark]);
 
-  // View title helper
   const viewTitles = {
     dashboard: 'Dashboard',
     explorer: '24h Concentration Trajectory',
@@ -372,9 +366,7 @@ export default function App() {
     model_config: 'Model Architecture & Configuration'
   };
 
-  // Content scroll depth state (Header scroll shadow)
   const [isContentScrolled, setIsContentScrolled] = useState(false);
-  // Section identity currently active in header on scroll
   const [activeSection, setActiveSection] = useState(null);
   const mainContentRef = useRef(null);
 
@@ -384,7 +376,6 @@ export default function App() {
     const scrolled = scrollTop > 4;
     setIsContentScrolled(prev => (prev !== scrolled ? scrolled : prev));
 
-    // Dashboard is deliberately excluded per requirements
     if (currentTab === 'dashboard') {
       setActiveSection(prev => (prev !== null ? null : prev));
       return;
@@ -397,7 +388,6 @@ export default function App() {
     }
 
     const containerRect = container.getBoundingClientRect();
-    // Threshold is less than 6% of viewport height (typically ~50px-65px, matching floating navbar)
     const threshold = Math.max(48, window.innerHeight * 0.06);
 
     let currentActive = null;
@@ -408,7 +398,6 @@ export default function App() {
       const relativeTop = rect.top - containerRect.top;
 
       if (relativeTop <= threshold) {
-        // Less than 6% threshold: hide heading in content page, activate in header
         if (isHeading) {
           el.style.opacity = '0';
           el.style.pointerEvents = 'none';
@@ -418,12 +407,9 @@ export default function App() {
           title: el.getAttribute('data-section-title'),
           iconName: el.getAttribute('data-section-icon') || null
         };
-      } else {
-        // Above threshold: keep heading fully visible in content page
-        if (isHeading) {
-          el.style.opacity = '1';
-          el.style.pointerEvents = 'auto';
-        }
+      } else if (isHeading) {
+        el.style.opacity = '1';
+        el.style.pointerEvents = 'auto';
       }
     }
 
@@ -471,7 +457,6 @@ export default function App() {
 
   return (
     <div className="h-screen w-screen overflow-hidden bg-slate-50 dark:bg-[#050505] text-slate-900 dark:text-zinc-100 flex font-sans transition-colors duration-200 select-none">
-      {/* 1. Full-Height Sidebar on the Left */}
       {!isPresentationMode && (
         <Sidebar
           currentTab={currentTab}
@@ -483,10 +468,8 @@ export default function App() {
         />
       )}
 
-      {/* 2. Right Column: Content Header + Independently Scrollable Workspace */}
       <div className="flex-1 min-w-0 h-full overflow-hidden relative">
-        {/* Main Viewport Content Area - Sticky Header + Scrollable Views */}
-        <main 
+        <main
           ref={mainContentRef}
           onScroll={handleContentScroll}
           className="h-full overflow-y-auto px-4 pb-6 sm:px-6 sm:pb-6 space-y-4 min-h-0 bg-transparent"
@@ -496,7 +479,11 @@ export default function App() {
             currentStation={selectedStation}
             stations={stations}
             onSelectStation={handleSelectStation}
+            selectedConfig={selectedConfig}
+            configurations={configurations}
+            onSelectConfig={handleSelectConfig}
             backendOnline={backendOnline}
+            runtimeFramework={healthInfo?.framework || metadata?.runtime_framework || 'Unavailable'}
             theme={theme}
             onToggleTheme={toggleTheme}
             onOpenExport={() => setIsExportOpen(true)}
@@ -508,12 +495,10 @@ export default function App() {
             isDashboard={currentTab === 'dashboard'}
           />
 
-          {/* Active View Router with Calm Page Transition */}
           <div key={currentTab} className="motion-page-enter">
             {currentTab === 'dashboard' && (
               <div className="space-y-6">
-                {/* Executive Dynamic KPI Row */}
-                <KpiRow />
+                <KpiRow selectedConfig={selectedConfig} activeChannelCount={activeChannelsList.length} />
 
                 <TrajectoryExplorerView
                   isDashboard={true}
@@ -523,7 +508,11 @@ export default function App() {
                   targetPollutant={targetPollutant}
                   setTargetPollutant={setTargetPollutant}
                   pollutants={availableChannels}
+                  activeChannels={activeChannelsList}
+                  selectedConfig={selectedConfig}
+                  selectedStation={selectedStation}
                   sampleData={sampleData}
+                  sampleError={sampleError}
                   chartData={chartData}
                   visibleModels={visibleModels}
                   setVisibleModels={setVisibleModels}
@@ -551,7 +540,11 @@ export default function App() {
                 targetPollutant={targetPollutant}
                 setTargetPollutant={setTargetPollutant}
                 pollutants={availableChannels}
+                activeChannels={activeChannelsList}
+                selectedConfig={selectedConfig}
+                selectedStation={selectedStation}
                 sampleData={sampleData}
+                sampleError={sampleError}
                 chartData={chartData}
                 visibleModels={visibleModels}
                 setVisibleModels={setVisibleModels}
@@ -566,7 +559,10 @@ export default function App() {
             {currentTab === 'multigrid' && (
               <MultiPollutantView
                 sampleData={sampleData}
+                sampleError={sampleError}
                 pollutants={availableChannels}
+                activeChannels={activeChannelsList}
+                selectedConfig={selectedConfig}
                 sampleIdx={sampleIdx}
                 onDrillDown={handleDrillDownToPollutant}
                 isDark={isDark}
@@ -602,8 +598,11 @@ export default function App() {
             {currentTab === 'data_explorer' && (
               <DataExplorerView
                 sampleData={sampleData}
+                sampleError={sampleError}
                 sampleIdx={sampleIdx}
                 pollutants={availableChannels}
+                activeChannelsList={activeChannelsList}
+                selectedConfig={selectedConfig}
                 stationName={metadata?.station || selectedStation}
                 isDark={isDark}
                 gridStroke={gridStroke}
@@ -626,9 +625,10 @@ export default function App() {
                 onRunLiveImpute={handleRunLiveImpute}
                 targetPollutant={targetPollutant}
                 setTargetPollutant={setTargetPollutant}
-                pollutants={availableChannels}
+                pollutants={['PM2.5', 'PM10', 'NO2', 'SO2', 'O3']}
                 selectedStation={selectedStation}
-                framework="PyTorch"
+                capabilities={capabilities}
+                framework={healthInfo?.framework || 'PyTorch'}
                 checkpoint={null}
                 isDark={isDark}
                 gridStroke={gridStroke}
@@ -638,6 +638,7 @@ export default function App() {
 
             {currentTab === 'comparison' && (
               <ModelComparisonLabView
+                capabilities={capabilities}
                 isDark={isDark}
                 gridStroke={gridStroke}
                 axisStroke={axisStroke}
@@ -656,6 +657,9 @@ export default function App() {
                 onToggleTheme={toggleTheme}
                 isSidebarCollapsed={isSidebarCollapsed}
                 onToggleSidebar={toggleSidebar}
+                selectedConfig={selectedConfig}
+                onSelectConfig={handleSelectConfig}
+                metadata={metadata}
                 onOpenModelModal={() => setIsModelConfigOpen(true)}
                 onNavigateToTab={handleSelectTab}
               />
@@ -664,7 +668,6 @@ export default function App() {
         </main>
       </div>
 
-      {/* Global Modals */}
       <GlobalSearchModal
         isOpen={isSearchOpen}
         onClose={() => setIsSearchOpen(false)}

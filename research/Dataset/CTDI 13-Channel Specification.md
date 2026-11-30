@@ -1,5 +1,12 @@
 # 13-Channel Multimodal Specification
 
+> [!NOTE]
+> **Phase 4B-R.4B Physical Unit & Configuration Reconciliation (Decisions D01–D07):**
+> 1. **Wind Speed Canonical Unit (`D07`)**: Dataset v1.0 channel `10` (`wind_speed`) is stored and modeled natively in **`m/s`** (NEVER scaled to `km/h`). Any reference below to CTDI Table I `km/h` reflects only the published paper's HKO source table.
+> 2. **Primary Modeling Channel Subset (`D01`)**: Default Phase 4C modeling uses **`hk-b`** (`11` channels, indices `0..10`), excluding the 6-link harbour-tunnel traffic proxy (`11..12`) due to proxy scope (`D05`) and unavailable historical traffic ZIPs (`D11`).
+> 3. **Traffic Anomaly Correction (`D04`)**: When optional **`hk-c`** (`13` channels) is used for ablation, `hk-traffic-double-aggregation-fix-v1` halves the `36` month-boundary doubled timestamps (`576` unique station-hours) at runtime.
+> 4. **Zero-Hour Join Policy (`D06`)**: All channels use exact `0h` timestamp alignment in `Asia/Hong_Kong` (`UTC+8`).
+
 ---
 
 ## 1. Ground Truth Channel Enumeration (CTDI Table I)

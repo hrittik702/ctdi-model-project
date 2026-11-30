@@ -45,12 +45,16 @@ export default function LiveImputationView({
   setTargetPollutant,
   pollutants = ['PM2.5', 'PM10', 'NO2', 'SO2', 'O3'],
   selectedStation = 'Central / Western',
+  capabilities = null,
   framework = 'PyTorch',
   checkpoint = null,
   isDark = false,
   gridStroke,
   axisStroke
 }) {
+  const inferenceAvailable = capabilities?.ctdi_inference?.available === true;
+  const unavailableReason =
+    capabilities?.ctdi_inference?.reason || 'Model not implemented. Available after Phase 4C-0.';
   // Mode selection: 'upload' (Real CSV workflow) vs 'sandbox' (Synthetic simulation)
   const [activeMode, setActiveMode] = useState('upload');
 
@@ -161,8 +165,8 @@ export default function LiveImputationView({
   };
 
   const handleGenerateSampleCSV = () => {
-    // Generates a verified 24-hour Hong Kong EPD sample with realistic gaps
-    const headers = ['Datetime', 'PM2.5', 'PM10', 'NO2', 'SO2', 'O3', 'Temp_2m_C', 'Humidity_Percent', 'Wind_Speed_10m_kmh', 'Wind_Dir_10m', 'Precipitation_mm'];
+    // Generates a verified 24-hour Hong Kong EPD sample with realistic gaps (wind speed in m/s)
+    const headers = ['Datetime', 'PM2.5', 'PM10', 'NO2', 'SO2', 'O3', 'Temp_2m_C', 'Humidity_Percent', 'Wind_Speed_10m_ms', 'Wind_Dir_10m', 'Precipitation_mm'];
     const rows = [];
     const baseDate = new Date('2021-08-15T00:00:00');
 
@@ -256,7 +260,7 @@ export default function LiveImputationView({
               </Chip>
             </h2>
             <p className="text-xs text-slate-400 dark:text-zinc-500">
-              Recover missing criteria air pollutants via 1x1 CNN + 24-Hour Temporal Transformer
+              Hong Kong 16-Station Spatial-Temporal Imputation Workspace (Models Unimplemented — Phase 4C-0)
             </p>
           </div>
         </div>
@@ -289,6 +293,16 @@ export default function LiveImputationView({
           </button>
         </div>
       </div>
+
+      {!inferenceAvailable && (
+        <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs flex items-start gap-2.5">
+          <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+          <div>
+            <strong className="font-bold">Model not implemented. Available after Phase 4C-0: </strong>
+            <span>{unavailableReason}</span>
+          </div>
+        </div>
+      )}
 
       {/* ========================================================================= */}
       {/* MODE A: REAL CSV DATASET UPLOAD & MODEL INFERENCE WORKFLOW                 */}
@@ -411,17 +425,25 @@ export default function LiveImputationView({
                 {/* Execution Button */}
                 <div className="flex items-center justify-between pt-2">
                   <span className="text-xs text-slate-400">
-                    Will run trained <code className="text-slate-600 dark:text-zinc-300 font-mono">best_temporal_transformer.pt</code> (PyTorch CPU/CUDA)
+                    {inferenceAvailable
+                      ? 'Ready to execute verified Hong Kong imputation model'
+                      : 'Model not implemented. Available after Phase 4C-0.'}
                   </span>
                   <Button
                     variant="primary"
                     size="md"
                     onPress={handleExecuteUploadImputation}
-                    isDisabled={isImputingUpload}
-                    className="px-6 bg-indigo-600 hover:bg-indigo-700 text-white font-bold flex items-center gap-2 py-2.5 rounded-xl shadow-xs cursor-pointer ml-auto motion-press"
+                    isDisabled={!inferenceAvailable || isImputingUpload}
+                    className="px-6 bg-indigo-600 hover:bg-indigo-700 text-white font-bold flex items-center gap-2 py-2.5 rounded-xl shadow-xs cursor-pointer ml-auto disabled:opacity-50 disabled:cursor-not-allowed motion-press"
                   >
                     {isImputingUpload ? <Spinner size="sm" color="current" /> : <Sparkles className="w-4 h-4 text-white" />}
-                    <span>{isImputingUpload ? (uploadImputeStep || 'Imputing...') : 'Run CTDI Imputation'}</span>
+                    <span>
+                      {isImputingUpload
+                        ? (uploadImputeStep || 'Imputing...')
+                        : inferenceAvailable
+                          ? 'Run Imputation'
+                          : 'Unavailable (Phase 4C-0)'}
+                    </span>
                   </Button>
                 </div>
               </div>
@@ -742,18 +764,23 @@ export default function LiveImputationView({
             {/* Execution Button Row */}
             <div className="pt-2 flex items-center justify-between gap-4">
               <span className="text-xs text-slate-400 hidden sm:inline">
-                FastAPI service executes {framework || 'CTDI CNN-Transformer'} neural imputation pipeline
+                {liveStep || unavailableReason}
               </span>
               <Button
                 variant="primary"
                 size="md"
                 onPress={onRunLiveImpute}
-                isDisabled={liveLoading}
-                className="w-full sm:w-auto px-6 bg-indigo-600 hover:bg-indigo-700 text-white font-bold flex items-center justify-center gap-2 py-2.5 rounded-xl shadow-xs cursor-pointer ml-auto motion-press"
+                isDisabled={!inferenceAvailable || liveLoading}
+                title={!inferenceAvailable ? unavailableReason : 'Execute Live Imputation'}
+                className="w-full sm:w-auto px-6 bg-indigo-600 hover:bg-indigo-700 text-white font-bold flex items-center justify-center gap-2 py-2.5 rounded-xl shadow-xs cursor-pointer ml-auto disabled:opacity-50 disabled:cursor-not-allowed motion-press"
               >
                 {liveLoading ? <Spinner size="sm" color="current" /> : <ProjectIcon name="sandbox" size="sm" className="w-4 h-4 text-white" />}
                 <span>
-                  {liveLoading ? (liveStep || 'Running Model Inference...') : 'Execute Live Imputation'}
+                  {liveLoading
+                    ? (liveStep || 'Running...')
+                    : inferenceAvailable
+                      ? 'Execute Live Imputation'
+                      : 'Unavailable (Phase 4C-0)'}
                 </span>
               </Button>
             </div>

@@ -1,0 +1,4 @@
+shift_hours,label,complete_days,rain_r,rain_mae_mm,temp_r,temp_mae_c,rh_r,pres_r,ws_r
+-1,"Shift -1h (Interval-Ending [t-1h, t] -> day D)",1095,0.68414,5.3301,0.98845,1.4233,0.90584,0.99941,0.86039
+0,Current 0h (00:00..23:00 -> day D),1096,0.68382,5.3478,0.98842,1.4255,0.9061,0.99941,0.85821
+1,Shift +1h (t_met = t_aq + 1h -> day D),1095,0.67778,5.4262,0.98833,1.4253,0.90567,0.99924,0.85455

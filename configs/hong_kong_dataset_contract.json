@@ -1,0 +1,969 @@
+{
+  "contract_name": "HongKongSpatialTemporalDatasetContract",
+  "contract_version": "1.0.0",
+  "approved_decisions": {
+    "D01": "Default HK configuration is 'hk-b' (11 channels: 5 pollutants + 6 ERA5 met; zero traffic archive dependency).",
+    "D02": "Retain 'hk-a' (5 pollutant channels) comparative baseline.",
+    "D03": "Retain 'hk-c' (13 channels with corrected harbour proxy) strictly as optional ablation.",
+    "D04": "Upstream duplicate aggregation & IDW fixed; runtime 'hk-traffic-double-aggregation-fix-v1' (/2.0 on exact 36 timestamps / 576 station-hours) applied deterministically with empirical historical caveat.",
+    "D05": "Document 6-link traffic as harbour-tunnel proxy; isolate >10 km coverage masking to explicit variant 'hk-c-local-mask-v1'.",
+    "D06": "Retain 0h exact timestamp join; formally supersede 2026-09-14 blanket +1h shift rule.",
+    "D07": "Canonical wind_speed physical unit is 'm/s' (never km/h).",
+    "D08": "Reconcile notebooks, research docs, and window total metadata (420,496 total including 1,504 buffer windows vs 418,992 active split windows).",
+    "D09": "Synchronized 16-station [B, 16, 24, C] dataset loader aligned canonically to sorted station_ids [66, 69..83].",
+    "D10": "Frozen CTDI_AirPollution_TrainingDataset_v1.0 remains bit-for-bit untouched; runtime contracts versioned under configs/.",
+    "D11": "Bulk re-download/re-extraction of 36 historical traffic ZIP archives postponed offline.",
+    "D12": "Context-extraction module (src/context/) and Phase 4C modeling deferred strictly to Phase 4B-R.5 and Phase 4C."
+  },
+  "source_dataset": {
+    "name": "CTDI_AirPollution_TrainingDataset_v1.0",
+    "version": "1.0.0",
+    "path": "data/final/CTDI_AirPollution_TrainingDataset_v1.0",
+    "immutable": true,
+    "manifest_sha256": "5d0f6f1a0c4fffe003a904df1afad1f884082fc9ce69d22f22ffb67577f620fb",
+    "sha256sums_file_count": 46,
+    "temporal_coverage": {
+      "start": "2019-01-01 00:00:00",
+      "end": "2021-12-31 23:00:00",
+      "timezone": "Asia/Hong_Kong",
+      "total_calendar_days": 1096,
+      "total_hourly_timestamps": 26304
+    }
+  },
+  "default_configuration": "hk-b",
+  "configurations": {
+    "hk-a": {
+      "config_id": "hk-a",
+      "config_version": "1.0.0",
+      "source_dataset_version": "1.0.0",
+      "feature_names": [
+        "pm25",
+        "pm10",
+        "no2",
+        "so2",
+        "o3"
+      ],
+      "source_channel_indices": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "target_pollutant_names": [
+        "pm25",
+        "pm10",
+        "no2",
+        "so2",
+        "o3"
+      ],
+      "target_indices": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "auxiliary_names": [],
+      "auxiliary_indices": [],
+      "physical_units": [
+        "ug/m3",
+        "ug/m3",
+        "ug/m3",
+        "ug/m3",
+        "ug/m3"
+      ],
+      "feature_categories": [
+        "air_quality",
+        "air_quality",
+        "air_quality",
+        "air_quality",
+        "air_quality"
+      ],
+      "applied_transformations": [],
+      "normalization_key": "hk-a",
+      "requires_traffic": false,
+      "is_default": false,
+      "is_experimental_variant": false,
+      "is_historical_unmodified": false,
+      "spatial_metadata_required": true,
+      "intended_purpose": "Pollution-only Hong Kong comparative baseline (5 target pollutants, mirrors CTDI Dataset A).",
+      "known_limitations": [
+        "Excludes meteorological and urban traffic covariates.",
+        "Maintains identical 16-station targets, splits, and benchmark eligibility as hk-b and hk-c."
+      ],
+      "optional_variants": [],
+      "num_channels": 5,
+      "num_targets": 5
+    },
+    "hk-b": {
+      "config_id": "hk-b",
+      "config_version": "1.0.0",
+      "source_dataset_version": "1.0.0",
+      "feature_names": [
+        "pm25",
+        "pm10",
+        "no2",
+        "so2",
+        "o3",
+        "pressure",
+        "relative_humidity",
+        "temperature",
+        "rainfall",
+        "wind_direction",
+        "wind_speed"
+      ],
+      "source_channel_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "target_pollutant_names": [
+        "pm25",
+        "pm10",
+        "no2",
+        "so2",
+        "o3"
+      ],
+      "target_indices": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "auxiliary_names": [
+        "pressure",
+        "relative_humidity",
+        "temperature",
+        "rainfall",
+        "wind_direction",
+        "wind_speed"
+      ],
+      "auxiliary_indices": [
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "physical_units": [
+        "ug/m3",
+        "ug/m3",
+        "ug/m3",
+        "ug/m3",
+        "ug/m3",
+        "hPa",
+        "%",
+        "degC",
+        "mm",
+        "degrees",
+        "m/s"
+      ],
+      "feature_categories": [
+        "air_quality",
+        "air_quality",
+        "air_quality",
+        "air_quality",
+        "air_quality",
+        "meteorology",
+        "meteorology",
+        "meteorology",
+        "meteorology",
+        "meteorology",
+        "meteorology"
+      ],
+      "applied_transformations": [],
+      "normalization_key": "hk-b",
+      "requires_traffic": false,
+      "is_default": true,
+      "is_experimental_variant": false,
+      "is_historical_unmodified": false,
+      "spatial_metadata_required": true,
+      "intended_purpose": "Default primary Hong Kong multimodal configuration (5 pollutants + 6 ERA5 meteorology channels; Decision D01).",
+      "known_limitations": [
+        "Traffic channels excluded to prevent 6-link harbour proxy bias and remove dependency on external 36-month traffic archive.",
+        "Channel 8 is ERA5 preceding-hour rainfall (mm) rather than private HKO AWS visibility.",
+        "Canonical wind_speed unit is m/s (Decision D07)."
+      ],
+      "optional_variants": [],
+      "num_channels": 11,
+      "num_targets": 5
+    },
+    "hk-c": {
+      "config_id": "hk-c",
+      "config_version": "1.0.0",
+      "source_dataset_version": "1.0.0",
+      "feature_names": [
+        "pm25",
+        "pm10",
+        "no2",
+        "so2",
+        "o3",
+        "pressure",
+        "relative_humidity",
+        "temperature",
+        "rainfall",
+        "wind_direction",
+        "wind_speed",
+        "traffic_speed",
+        "traffic_congestion"
+      ],
+      "source_channel_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "target_pollutant_names": [
+        "pm25",
+        "pm10",
+        "no2",
+        "so2",
+        "o3"
+      ],
+      "target_indices": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "auxiliary_names": [
+        "pressure",
+        "relative_humidity",
+        "temperature",
+        "rainfall",
+        "wind_direction",
+        "wind_speed",
+        "traffic_speed",
+        "traffic_congestion"
+      ],
+      "auxiliary_indices": [
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "physical_units": [
+        "ug/m3",
+        "ug/m3",
+        "ug/m3",
+        "ug/m3",
+        "ug/m3",
+        "hPa",
+        "%",
+        "degC",
+        "mm",
+        "degrees",
+        "m/s",
+        "km/h",
+        "[0.0, 1.0]"
+      ],
+      "feature_categories": [
+        "air_quality",
+        "air_quality",
+        "air_quality",
+        "air_quality",
+        "air_quality",
+        "meteorology",
+        "meteorology",
+        "meteorology",
+        "meteorology",
+        "meteorology",
+        "meteorology",
+        "traffic",
+        "traffic"
+      ],
+      "applied_transformations": [
+        "hk-traffic-double-aggregation-fix-v1"
+      ],
+      "normalization_key": "hk-c",
+      "requires_traffic": true,
+      "is_default": false,
+      "is_experimental_variant": false,
+      "is_historical_unmodified": false,
+      "spatial_metadata_required": true,
+      "intended_purpose": "Optional traffic-ablation Hong Kong configuration (13 channels with S02 month-boundary runtime fix; Decision D03/D04).",
+      "known_limitations": [
+        "Traffic channels reflect a 6-link Cross-Harbour/Eastern/Western harbour tunnel IDW proxy (626/632 links unlocated); NOT station-local (D05).",
+        "hk-traffic-double-aggregation-fix-v1 divides 36 identified doubled timestamps by 2.0 based on Phase 4B-R.4A empirical reconstruction, not full independent re-extraction from unavailable 36-month raw ZIP archives (D04/D11)."
+      ],
+      "optional_variants": [
+        "hk-c-local-mask-v1"
+      ],
+      "num_channels": 13,
+      "num_targets": 5
+    },
+    "hk-c-local-mask-v1": {
+      "config_id": "hk-c-local-mask-v1",
+      "config_version": "1.0.0",
+      "source_dataset_version": "1.0.0",
+      "feature_names": [
+        "pm25",
+        "pm10",
+        "no2",
+        "so2",
+        "o3",
+        "pressure",
+        "relative_humidity",
+        "temperature",
+        "rainfall",
+        "wind_direction",
+        "wind_speed",
+        "traffic_speed",
+        "traffic_congestion"
+      ],
+      "source_channel_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "target_pollutant_names": [
+        "pm25",
+        "pm10",
+        "no2",
+        "so2",
+        "o3"
+      ],
+      "target_indices": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "auxiliary_names": [
+        "pressure",
+        "relative_humidity",
+        "temperature",
+        "rainfall",
+        "wind_direction",
+        "wind_speed",
+        "traffic_speed",
+        "traffic_congestion"
+      ],
+      "auxiliary_indices": [
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "physical_units": [
+        "ug/m3",
+        "ug/m3",
+        "ug/m3",
+        "ug/m3",
+        "ug/m3",
+        "hPa",
+        "%",
+        "degC",
+        "mm",
+        "degrees",
+        "m/s",
+        "km/h",
+        "[0.0, 1.0]"
+      ],
+      "feature_categories": [
+        "air_quality",
+        "air_quality",
+        "air_quality",
+        "air_quality",
+        "air_quality",
+        "meteorology",
+        "meteorology",
+        "meteorology",
+        "meteorology",
+        "meteorology",
+        "meteorology",
+        "traffic",
+        "traffic"
+      ],
+      "applied_transformations": [
+        "hk-traffic-double-aggregation-fix-v1",
+        "hk-local-radius-traffic-mask-v1"
+      ],
+      "normalization_key": "hk-c-local-mask-v1",
+      "requires_traffic": true,
+      "is_default": false,
+      "is_experimental_variant": true,
+      "is_historical_unmodified": false,
+      "spatial_metadata_required": true,
+      "intended_purpose": "Experimental variant of hk-c masking traffic as unavailable at the 5 remote stations (>10 km from harbour links; Decision D05).",
+      "known_limitations": [
+        "Coverage-masked global harbour proxy ONLY: unmasked stations still blend the 6 harbour tunnel links via global IDW weights, NOT a true 632-link local-radius IDW reconstruction (which cannot be computed without upstream link coordinates).",
+        "Stations outside 10 km (69, 70, 76, 78, 82) carry NaN traffic and auxiliary availability mask = 0 (never fabricated 0.0)."
+      ],
+      "optional_variants": [],
+      "num_channels": 13,
+      "num_targets": 5
+    },
+    "hk-v1.0-raw": {
+      "config_id": "hk-v1.0-raw",
+      "config_version": "1.0.0",
+      "source_dataset_version": "1.0.0",
+      "feature_names": [
+        "pm25",
+        "pm10",
+        "no2",
+        "so2",
+        "o3",
+        "pressure",
+        "relative_humidity",
+        "temperature",
+        "rainfall",
+        "wind_direction",
+        "wind_speed",
+        "traffic_speed",
+        "traffic_congestion"
+      ],
+      "source_channel_indices": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "target_pollutant_names": [
+        "pm25",
+        "pm10",
+        "no2",
+        "so2",
+        "o3"
+      ],
+      "target_indices": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "auxiliary_names": [
+        "pressure",
+        "relative_humidity",
+        "temperature",
+        "rainfall",
+        "wind_direction",
+        "wind_speed",
+        "traffic_speed",
+        "traffic_congestion"
+      ],
+      "auxiliary_indices": [
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "physical_units": [
+        "ug/m3",
+        "ug/m3",
+        "ug/m3",
+        "ug/m3",
+        "ug/m3",
+        "hPa",
+        "%",
+        "degC",
+        "mm",
+        "degrees",
+        "m/s",
+        "km/h",
+        "[0.0, 1.0]"
+      ],
+      "feature_categories": [
+        "air_quality",
+        "air_quality",
+        "air_quality",
+        "air_quality",
+        "air_quality",
+        "meteorology",
+        "meteorology",
+        "meteorology",
+        "meteorology",
+        "meteorology",
+        "meteorology",
+        "traffic",
+        "traffic"
+      ],
+      "applied_transformations": [],
+      "normalization_key": "hk-v1.0-raw",
+      "requires_traffic": true,
+      "is_default": false,
+      "is_experimental_variant": false,
+      "is_historical_unmodified": true,
+      "spatial_metadata_required": true,
+      "intended_purpose": "Historical audit-only unmodified view of frozen Dataset v1.0 (contains S02 2.0x traffic doubling; DO NOT USE as primary benchmark).",
+      "known_limitations": [
+        "Contains 36 uncorrected month-boundary doubled traffic timestamps (up to 154.54 km/h speed and 0.8351 congestion).",
+        "Retained strictly for historical audit reproducibility against SHA256SUMS."
+      ],
+      "optional_variants": [],
+      "num_channels": 13,
+      "num_targets": 5
+    }
+  },
+  "temporal_contract": {
+    "policy_name": "zero_hour_exact_join_v1",
+    "approved_decision": "D06",
+    "timezone": "Asia/Hong_Kong (UTC+8)",
+    "join_shift_hours": 0,
+    "revoked_policy": "2026-09-14 blanket +1h shift rule (t_met/traffic = t_aq + 1h) formally superseded by D06.",
+    "source_semantics": {
+      "air_quality_hkepd": "Interval-start timestamp t representing [t, t+1h) derived from 1-indexed HKEPD HOUR - 1.",
+      "traffic_td_speedmap": "Interval-start timestamp t representing [t, t+1h) via hourly string flooring of sub-hourly snapshots.",
+      "meteorology_era5_instantaneous": "Instantaneous surface state at exact timestamp t (00 UTC = 08:00 HKT, 12 UTC = 20:00 HKT) for pressure, relative_humidity, temperature, wind_direction, and wind_speed.",
+      "meteorology_era5_rainfall": "Accumulated precipitation over the preceding hour [t-1h, t] indexed at timestamp t (exhibiting ERA5 01/13 UTC = 09:00/21:00 HKT spin-up characteristics); retained at lag=0h as antecedent wet-scavenging context without shifting."
+    },
+    "causal_constraint_note": "Retrospective 24-hour window imputation uses symmetric historical context within [t0, t0+23h]. Any future real-time causal forecasting setup must separately account for ERA5 reanalysis latency and interval-boundary availability."
+  },
+  "physical_units": {
+    "pm25": "ug/m3",
+    "pm10": "ug/m3",
+    "no2": "ug/m3",
+    "so2": "ug/m3",
+    "o3": "ug/m3",
+    "pressure": "hPa",
+    "relative_humidity": "%",
+    "temperature": "degC",
+    "rainfall": "mm",
+    "wind_direction": "degrees",
+    "wind_speed": "m/s",
+    "traffic_speed": "km/h",
+    "traffic_congestion": "[0.0, 1.0]"
+  },
+  "spatial_contract": {
+    "contract_version": "1.0.0",
+    "num_stations": 16,
+    "station_ids": [
+      66,
+      69,
+      70,
+      71,
+      72,
+      73,
+      74,
+      75,
+      76,
+      77,
+      78,
+      79,
+      80,
+      81,
+      82,
+      83
+    ],
+    "station_order_rule": "sorted ascending integer station_id",
+    "excluded_newer_stations": [
+      84,
+      85
+    ],
+    "distance_matrix_shape": [
+      16,
+      16
+    ],
+    "distance_metric": "Haversine great-circle km (R=6371.0 km)",
+    "distance_matrix_sha256": "b520e0bf37184950afccd963929dfc69f2889bd4813211cb721a09ad92e2dc23",
+    "artifact_path": "configs/hk_spatial_contract_v1.json"
+  },
+  "tensor_contract": {
+    "synchronized_sample_shape": "[16, 24, C]",
+    "synchronized_batch_shape": "[B, 16, 24, C]",
+    "raw_window_shape": "(N, 24, C)",
+    "target_firewall_rule": "Evaluation cells where M_target==1 are masked to NaN before normalization and filled with fill_value (default 0.0) in x_observed.",
+    "splits": {
+      "train": {
+        "raw_windows": 294160,
+        "synchronized_groups": 18385,
+        "stations_per_group": 16,
+        "window_length_hours": 24,
+        "start_min": "2019-01-01 00:00:00",
+        "end_max": "2021-02-05 23:00:00",
+        "group_index_sha256": "adab0a742f645dfacb7c3efc4de2504fbf989af2318b60f323a6b86d1b9bf898"
+      },
+      "val": {
+        "raw_windows": 62608,
+        "synchronized_groups": 3913,
+        "stations_per_group": 16,
+        "window_length_hours": 24,
+        "start_min": "2021-02-07 00:00:00",
+        "end_max": "2021-07-20 23:00:00",
+        "group_index_sha256": "6343cb4c6ef396e33242e208f74f80727846d347827722ac5b5b51d3657103e1"
+      },
+      "test": {
+        "raw_windows": 62224,
+        "synchronized_groups": 3889,
+        "stations_per_group": 16,
+        "window_length_hours": 24,
+        "start_min": "2021-07-22 00:00:00",
+        "end_max": "2021-12-31 23:00:00",
+        "group_index_sha256": "e08606531f543786e805dc35b021aacc4dfda19c9f1f8c73db41be271734a61e"
+      }
+    },
+    "totals": {
+      "active_split_windows": 418992,
+      "active_synchronized_groups": 26187,
+      "buffer_train_val_windows": 752,
+      "buffer_val_test_windows": 752,
+      "total_calendar_windows_including_buffers": 420496,
+      "metadata_row_count": 420496
+    }
+  },
+  "traffic_local_coverage_analysis": {
+    "local_radius_km": 10.0,
+    "covered_station_ids": [
+      66,
+      71,
+      72,
+      73,
+      74,
+      75,
+      77,
+      79,
+      80,
+      81,
+      83
+    ],
+    "remote_masked_station_ids": [
+      69,
+      70,
+      76,
+      78,
+      82
+    ],
+    "nearest_harbour_link_km": {
+      "73": 1.32,
+      "71": 1.37,
+      "80": 1.57,
+      "74": 2.01,
+      "79": 2.01,
+      "81": 3.32,
+      "66": 3.81,
+      "83": 4.62,
+      "72": 7.1,
+      "77": 9.17,
+      "75": 9.29,
+      "69": 17.18,
+      "82": 20.88,
+      "70": 21.2,
+      "78": 21.54,
+      "76": 24.74
+    },
+    "resolution_source": "computed_from_station_and_harbour_link_coordinates"
+  },
+  "benchmark_scenarios": [
+    "block_10",
+    "block_30",
+    "block_50",
+    "block_70",
+    "mcar_10",
+    "mcar_30",
+    "mcar_50",
+    "mcar_70",
+    "station_outage_1",
+    "station_outage_2",
+    "station_outage_4",
+    "station_outage_full"
+  ],
+  "canonical_feature_schema": [
+    {
+      "channel_index": 0,
+      "canonical_name": "pm25",
+      "display_name": "PM2.5",
+      "feature_category": "air_quality",
+      "source_provider": "HKEPD 16 Continuous AQ Stations",
+      "physical_unit": "ug/m3",
+      "stored_representation": "unnormalized float32 physical values on disk (runtime normalization applied explicitly)",
+      "normalization_strategy": "z_score (train-only fit on unique station-hours)",
+      "missingness_convention": "natural_missingness_preserved (M_natural=0 for NaN; target eligible when M_natural=1)",
+      "role": "target",
+      "is_target": true,
+      "is_auxiliary": false,
+      "temporal_semantics": "interval_start [t, t+1h)",
+      "scientific_interpretation": "Fine particulate matter concentration (<2.5 um) in air.",
+      "known_limitations": "10,657 natural raw hourly dropouts (~2.53%) preserved without pre-imputation."
+    },
+    {
+      "channel_index": 1,
+      "canonical_name": "pm10",
+      "display_name": "PM10",
+      "feature_category": "air_quality",
+      "source_provider": "HKEPD 16 Continuous AQ Stations",
+      "physical_unit": "ug/m3",
+      "stored_representation": "unnormalized float32 physical values on disk (runtime normalization applied explicitly)",
+      "normalization_strategy": "z_score (train-only fit on unique station-hours)",
+      "missingness_convention": "natural_missingness_preserved (M_natural=0 for NaN; target eligible when M_natural=1)",
+      "role": "target",
+      "is_target": true,
+      "is_auxiliary": false,
+      "temporal_semantics": "interval_start [t, t+1h)",
+      "scientific_interpretation": "Respirable suspended particulate matter (<10 um).",
+      "known_limitations": "11,395 natural raw hourly dropouts (~2.71%) preserved."
+    },
+    {
+      "channel_index": 2,
+      "canonical_name": "no2",
+      "display_name": "NO2",
+      "feature_category": "air_quality",
+      "source_provider": "HKEPD 16 Continuous AQ Stations",
+      "physical_unit": "ug/m3",
+      "stored_representation": "unnormalized float32 physical values on disk (runtime normalization applied explicitly)",
+      "normalization_strategy": "z_score (train-only fit on unique station-hours)",
+      "missingness_convention": "natural_missingness_preserved (M_natural=0 for NaN; target eligible when M_natural=1)",
+      "role": "target",
+      "is_target": true,
+      "is_auxiliary": false,
+      "temporal_semantics": "interval_start [t, t+1h)",
+      "scientific_interpretation": "Nitrogen dioxide primary/photochemical pollutant.",
+      "known_limitations": "11,651 natural raw hourly dropouts (~2.77%) preserved."
+    },
+    {
+      "channel_index": 3,
+      "canonical_name": "so2",
+      "display_name": "SO2",
+      "feature_category": "air_quality",
+      "source_provider": "HKEPD 16 Continuous AQ Stations",
+      "physical_unit": "ug/m3",
+      "stored_representation": "unnormalized float32 physical values on disk (runtime normalization applied explicitly)",
+      "normalization_strategy": "z_score (train-only fit on unique station-hours)",
+      "missingness_convention": "natural_missingness_preserved (M_natural=0 for NaN; target eligible when M_natural=1)",
+      "role": "target",
+      "is_target": true,
+      "is_auxiliary": false,
+      "temporal_semantics": "interval_start [t, t+1h)",
+      "scientific_interpretation": "Sulphur dioxide shipping/industrial/combustion tracer.",
+      "known_limitations": "11,056 natural raw hourly dropouts (~2.63%) preserved."
+    },
+    {
+      "channel_index": 4,
+      "canonical_name": "o3",
+      "display_name": "O3",
+      "feature_category": "air_quality",
+      "source_provider": "HKEPD 16 Continuous AQ Stations (note: never CO)",
+      "physical_unit": "ug/m3",
+      "stored_representation": "unnormalized float32 physical values on disk (runtime normalization applied explicitly)",
+      "normalization_strategy": "z_score (train-only fit on unique station-hours)",
+      "missingness_convention": "natural_missingness_preserved (M_natural=0 for NaN; target eligible when M_natural=1)",
+      "role": "target",
+      "is_target": true,
+      "is_auxiliary": false,
+      "temporal_semantics": "interval_start [t, t+1h)",
+      "scientific_interpretation": "Ground-level secondary photochemical ozone (anti-correlated with NOx titration).",
+      "known_limitations": "11,117 natural raw hourly dropouts (~2.64%) preserved."
+    },
+    {
+      "channel_index": 5,
+      "canonical_name": "pressure",
+      "display_name": "Surface Pressure",
+      "feature_category": "meteorology",
+      "source_provider": "ECMWF ERA5 via Open-Meteo at 16 station coordinates",
+      "physical_unit": "hPa",
+      "stored_representation": "unnormalized float32 physical values on disk (runtime normalization applied explicitly)",
+      "normalization_strategy": "z_score (train-only fit on unique station-hours)",
+      "missingness_convention": "complete_exogenous (0 natural NaNs)",
+      "role": "auxiliary",
+      "is_target": false,
+      "is_auxiliary": true,
+      "temporal_semantics": "instantaneous state at exact timestamp t",
+      "scientific_interpretation": "Synoptic high/low pressure indicator governing inversion and regional stagnation.",
+      "known_limitations": "0.1-0.25 deg reanalysis resolution groups adjacent harbour stations similarly."
+    },
+    {
+      "channel_index": 6,
+      "canonical_name": "relative_humidity",
+      "display_name": "Relative Humidity",
+      "feature_category": "meteorology",
+      "source_provider": "ECMWF ERA5 via Open-Meteo at 16 station coordinates",
+      "physical_unit": "%",
+      "stored_representation": "unnormalized float32 physical values on disk (runtime normalization applied explicitly)",
+      "normalization_strategy": "z_score (train-only fit on unique station-hours)",
+      "missingness_convention": "complete_exogenous (0 natural NaNs)",
+      "role": "auxiliary",
+      "is_target": false,
+      "is_auxiliary": true,
+      "temporal_semantics": "instantaneous state at exact timestamp t",
+      "scientific_interpretation": "Atmospheric moisture driving hygroscopic aerosol growth and wet/photochemical regimes.",
+      "known_limitations": "Reanalysis surface estimate rather than 47 HKO AWS gauges."
+    },
+    {
+      "channel_index": 7,
+      "canonical_name": "temperature",
+      "display_name": "Temperature (2m)",
+      "feature_category": "meteorology",
+      "source_provider": "ECMWF ERA5 via Open-Meteo at 16 station coordinates",
+      "physical_unit": "degC",
+      "stored_representation": "unnormalized float32 physical values on disk (runtime normalization applied explicitly)",
+      "normalization_strategy": "z_score (train-only fit on unique station-hours)",
+      "missingness_convention": "complete_exogenous (0 natural NaNs)",
+      "role": "auxiliary",
+      "is_target": false,
+      "is_auxiliary": true,
+      "temporal_semantics": "instantaneous state at exact timestamp t",
+      "scientific_interpretation": "Ambient dry-bulb temperature modulating boundary-layer mixing and ozone kinetics.",
+      "known_limitations": "Urban canyon micro-scale heat island smoothed by reanalysis grid."
+    },
+    {
+      "channel_index": 8,
+      "canonical_name": "rainfall",
+      "display_name": "Rainfall",
+      "feature_category": "meteorology",
+      "source_provider": "ECMWF ERA5 via Open-Meteo at 16 station coordinates",
+      "physical_unit": "mm",
+      "stored_representation": "unnormalized float32 physical values on disk (runtime normalization applied explicitly)",
+      "normalization_strategy": "z_score (primary); optional log1p before z_score for rainfall; sin/cos ablation for wind_direction",
+      "missingness_convention": "complete_exogenous (0 natural NaNs; 68.16% exact zeros)",
+      "role": "auxiliary",
+      "is_target": false,
+      "is_auxiliary": true,
+      "temporal_semantics": "preceding-hour accumulation [t-1h, t] indexed at t",
+      "scientific_interpretation": "Wet deposition / aerosol washout proxy substituting publicly unrecoverable CTDI visibility (D07 prior / D06 current).",
+      "known_limitations": "Zero-inflated (skew=14.88); optional log1p+z-score transform supported; differs from private HKO visibility."
+    },
+    {
+      "channel_index": 9,
+      "canonical_name": "wind_direction",
+      "display_name": "Wind Direction (10m)",
+      "feature_category": "meteorology",
+      "source_provider": "ECMWF ERA5 via Open-Meteo at 16 station coordinates",
+      "physical_unit": "degrees",
+      "stored_representation": "unnormalized float32 physical values on disk (runtime normalization applied explicitly)",
+      "normalization_strategy": "z_score (primary); optional log1p before z_score for rainfall; sin/cos ablation for wind_direction",
+      "missingness_convention": "complete_exogenous (0 natural NaNs)",
+      "role": "auxiliary",
+      "is_target": false,
+      "is_auxiliary": true,
+      "temporal_semantics": "instantaneous bearing at exact timestamp t",
+      "scientific_interpretation": "Monsoon flow azimuth distinguishing Pearl River Delta continental outflow vs South China Sea maritime air.",
+      "known_limitations": "Periodic circular variable [0, 360] deg; standard z_score kept for tensor compatibility while sin/cos ablation supported."
+    },
+    {
+      "channel_index": 10,
+      "canonical_name": "wind_speed",
+      "display_name": "Wind Speed (10m)",
+      "feature_category": "meteorology",
+      "source_provider": "ECMWF ERA5 via Open-Meteo at 16 station coordinates",
+      "physical_unit": "m/s",
+      "stored_representation": "unnormalized float32 physical values on disk (runtime normalization applied explicitly)",
+      "normalization_strategy": "z_score (train-only fit on unique station-hours)",
+      "missingness_convention": "complete_exogenous (0 natural NaNs)",
+      "role": "auxiliary",
+      "is_target": false,
+      "is_auxiliary": true,
+      "temporal_semantics": "instantaneous speed magnitude at exact timestamp t",
+      "scientific_interpretation": "Horizontal dispersion intensity; canonical physical unit is strictly m/s (Decision D07).",
+      "known_limitations": "Historical prose incorrectly stated km/h; binary tensors store m/s directly."
+    },
+    {
+      "channel_index": 11,
+      "canonical_name": "traffic_speed",
+      "display_name": "Harbour Traffic Speed Proxy",
+      "feature_category": "traffic",
+      "source_provider": "HK TD 1st Gen Speedmap (6 Cross-Harbour Tunnel links IDW p=2)",
+      "physical_unit": "km/h",
+      "stored_representation": "unnormalized float32 physical values on disk (runtime normalization applied explicitly)",
+      "normalization_strategy": "z_score (train-only fit on unique station-hours)",
+      "missingness_convention": "archive_gaps_preserved (2,416 natural station-hour NaNs across splits)",
+      "role": "auxiliary",
+      "is_target": false,
+      "is_auxiliary": true,
+      "temporal_semantics": "interval_start [t, t+1h) hourly mean of ~2-min snapshots",
+      "scientific_interpretation": "Regional harbour-corridor speed proxy (NOT station-local across rural/NT stations; Decision D05).",
+      "known_limitations": "Only 6/632 links geolocated; v1.0 raw contains 36 doubled month-boundary timestamps (up to 154.54 km/h), corrected at runtime by hk-traffic-double-aggregation-fix-v1 to [34.76, 77.91] km/h."
+    },
+    {
+      "channel_index": 12,
+      "canonical_name": "traffic_congestion",
+      "display_name": "Harbour Traffic Congestion Proxy",
+      "feature_category": "traffic",
+      "source_provider": "HK TD 1st Gen Speedmap (6 Cross-Harbour Tunnel links IDW p=2)",
+      "physical_unit": "[0.0, 1.0]",
+      "stored_representation": "unnormalized float32 physical values on disk (runtime normalization applied explicitly)",
+      "normalization_strategy": "z_score (train-only fit on unique station-hours)",
+      "missingness_convention": "archive_gaps_preserved (2,416 natural station-hour NaNs across splits)",
+      "role": "auxiliary",
+      "is_target": false,
+      "is_auxiliary": true,
+      "temporal_semantics": "interval_start [t, t+1h) hourly mean of ordinal saturation (GOOD=0, AVG=0.5, BAD=1.0)",
+      "scientific_interpretation": "Macro harbour-tunnel congestion index correlated with urban NO2 (+0.23 at Mong Kok) but uninformative at Tap Mun (+0.002).",
+      "known_limitations": "Same 6/632 harbour proxy scope as traffic_speed; v1.0 raw reaches 0.8351 due to 36 doubled timestamps, repaired at runtime to [0.0000, 0.5367]."
+    }
+  ],
+  "artifacts": {
+    "traffic_anomaly_spec": {
+      "path": "configs/hk_traffic_anomaly_timestamps_v1.json",
+      "sha256": "8a0594c0114485c2bc9191e33a619c398d7a60ea8140480511dc5fde9013371b",
+      "timestamp_list_sha256": "9898d5ffd8ee38577ffb61210d8468c8f40dc20fd9d89eff89f6552322fa2ec3",
+      "exact_affected_timestamps": 36,
+      "expected_unique_station_hours": 576
+    },
+    "spatial_contract": {
+      "path": "configs/hk_spatial_contract_v1.json",
+      "sha256": "2f9df9f150d797c71efe5b0d04c6e6ca9e608bc5fc93d368e82b66eaa8026c95",
+      "distance_matrix_sha256": "b520e0bf37184950afccd963929dfc69f2889bd4813211cb721a09ad92e2dc23"
+    },
+    "normalization_stats": {
+      "path": "configs/hk_normalization_stats_v1.json",
+      "sha256": "64ad3db8e94578bedb83011d550fa093592f001fbbbc73a10ab5f9022128f890",
+      "primary_scaling_mode": "z_score",
+      "supported_ablation_modes": [
+        "log1p",
+        "min_max",
+        "robust"
+      ]
+    }
+  },
+  "deferred_scope_boundaries": {
+    "phase_4b_r5": [
+      "src/context/ stabilization (circular wind encoding, HK dry/wet season mapping, std>0 guards, missingness-aware summaries, SLM encoder recovery)"
+    ],
+    "phase_4c": [
+      "SLM-conditioned diffusion model training, baseline model evaluation, and Phase 4C metrics computation"
+    ]
+  }
+}

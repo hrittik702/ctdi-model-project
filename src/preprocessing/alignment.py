@@ -18,7 +18,6 @@ raw_data_station = Path("data/raw/station_metadata/air_quality_stations.csv")
 raw_data_traffic = Path("data/raw/traffic/hourly_traffic_16stations_2019_2021.csv")
 
 interim_dir = Path("data/interim")
-interim_dir.mkdir(parents=True, exist_ok=True)
 
 out_parquet = interim_dir / "aligned_hourly_features.parquet"
 out_dist = interim_dir / "spatial_distance_matrix.npy"
@@ -251,6 +250,8 @@ def align_and_fuse_features(
     # Step 3: Compute and save pairwise Haversine distance matrix
     print("\nComputing spatial distance matrix for target stations...")
     dist_matrix = compute_haversine_distance_matrix(df_target_meta)
+    Path(out_dist_path).parent.mkdir(parents=True, exist_ok=True)
+    Path(out_parquet_path).parent.mkdir(parents=True, exist_ok=True)
     np.save(out_dist_path, dist_matrix)
     print(f"Saved verified spatial distance matrix to {out_dist_path} (Shape: {dist_matrix.shape}).")
 

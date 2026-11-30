@@ -228,3 +228,18 @@ Channel 9 is labeled `rainfall` throughout the pipeline and datasets (`data/inte
 
 ### Revisit Conditions
 Only if the CTDI authors' unreleased HKO AWS visibility dataset is officially published or provided.
+
+---
+
+## Phase 4B-R.4A / 4B-R.4B Approved Decisions Reconciliation (D01–D12, 2026-11-29)
+
+Subsequent Phase 4B-R.4A forensic validation and approved research governance establish the following canonical rules superseding earlier legacy assumptions above where they conflict (legacy Decision entries D01–D07 above are preserved for historical traceability):
+
+- **4B-R.4B D01 (Primary HK Default Configuration = `hk-b`, 11 Channels)**: `hk-b` (5 pollutants + 6 ERA5 meteorology; zero traffic archive dependency) is the default configuration in `configs/hong_kong_dataset_contract.json` and `HongKongSpatialTemporalDataset`. Earlier 13-channel mandatory modeling is superseded for primary HK experiments.
+- **4B-R.4B D02–D03 (Comparative Baseline `hk-a` & Optional Traffic Ablation `hk-c`)**: `hk-a` (5 pollutants) and `hk-c` (13 channels with `S02` `/2.0` runtime fix) are maintained cleanly via the same registry and synchronized group splits.
+- **4B-R.4B D04 (Duplicate Traffic Aggregation & IDW Fixes)**: Upstream consolidation + realized-weight IDW fixed (`src/preprocessing/traffic_hourly_aggregation.py`, `traffic_spatial_mapping.py`); runtime `hk-traffic-double-aggregation-fix-v1` halves the `36` doubled timestamps (`576` unique station-hours) without modifying frozen Dataset v1.0. Explicitly documented as empirical reconstruction pending unavailable offline raw archives (**D11**).
+- **4B-R.4B D05 (6-Link Harbour Proxy Limitation & `hk-c-local-mask-v1`)**: Georeferenced traffic links represent 6 Cross-Harbour/Eastern/Western tunnel corridors; optional variant `hk-c-local-mask-v1` explicitly masks the 5 stations `>10 km` (`69, 70, 76, 78, 82`) to `NaN / mask=0`.
+- **4B-R.4B D06 (`0h` Exact Timestamp Join)**: Formally revokes the 2026-09-14 blanket `+1h` shift rule; retains exact `0h` alignment (`Asia/Hong_Kong`).
+- **4B-R.4B D07 (Canonical `wind_speed` = `m/s`)**: Retains native `m/s` unit in Dataset v1.0 (`configs/hk_normalization_stats_v1.json`).
+- **4B-R.4B D08–D10 (Window Accounting, Synchronized `[B, 16, 24, C]` Loader & Frozen Integrity)**: Total sliding windows = `420,496` (`418,992` active + `1,504` purge buffer), NOT `419,496`. Synchronized loader groups strictly onto `train=18,385`, `val=3,913`, `test=3,889` aligned to sorted `station_ids = [66, 69..83]` and `(16, 16)` distance matrix while leaving frozen Dataset v1.0 (`46/46` SHA256SUMS) bit-for-bit untouched.
+- **4B-R.4B D12 (Deferred Scope)**: `src/context/` stabilization deferred to Phase 4B-R.5; ML model training/eval deferred to Phase 4C.

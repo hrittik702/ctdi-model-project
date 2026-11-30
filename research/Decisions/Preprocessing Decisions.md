@@ -114,7 +114,16 @@ Fix the sample temporal window length to $K = 24$ hours. For training, extract s
 24 hours captures complete diurnal cycles while fitting comfortably within GPU memory and transformer attention budgets.
 
 ### Consequences
-Produces $B \times [16, 24, 13]$ tensor batches.
+Produces $B \times [16, 24, C]$ synchronized tensor batches (`C = 11` default under `hk-b` per Phase 4B-R.4B Decision D01, or `C = 5` for `hk-a`, `C = 13` for `hk-c`).
 
 ### Revisit Conditions
 If multi-day synoptic persistence requires testing an extended 48-hour window ablation.
+
+---
+
+## Phase 4B-R.4B Preprocessing Governance Updates (Decisions D04, D06, D07, D08, D09)
+
+1. **Temporal Join Policy (`D06`)**: Exact `0h` join in `Asia/Hong_Kong` (`UTC+8`) is authoritative. Earlier 2026-09-14 blanket `+1h` shift proposals (`t_met = t_aq + 1h`, `t_traffic = t_aq + 1h`) are formally superseded.
+2. **Traffic Aggregation & IDW Fixes (`D04`)**: `src/preprocessing/traffic_hourly_aggregation.py` enforces unique `(link_id, hourly_timestamp)` reconciliation via `consolidate_monthly_link_hours()`; `src/preprocessing/traffic_spatial_mapping.py` enforces per-feature realized-weight IDW normalization emitting `NaN` (never `0.0`) on missing denominators.
+3. **Purged Chronological Splits (`D08`–`D09`)**: Actual executed frozen v1.0 splits are `294,160` Train (`18,385` groups, `2019-01-01 00:00`–`2021-02-05 23:00`), `752` Buffer 1 (`2021-02-06`), `62,608` Val (`3,913` groups, `2021-02-07 00:00`–`2021-07-20 23:00`), `752` Buffer 2 (`2021-07-21`), and `62,224` Test (`3,889` groups, `2021-07-22 00:00`–`2021-12-31 23:00`), superseding the early unbuffered `18,412 / 3,946 / 3,946` draft above.
+4. **Canonical Wind Speed Unit (`D07`)**: Native `m/s` preserved without `x 3.6` multiplication.

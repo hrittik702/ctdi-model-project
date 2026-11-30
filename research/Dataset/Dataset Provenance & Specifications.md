@@ -133,7 +133,7 @@ Hourly continuous surface fields were extracted directly using the parameterized
 ### 6. Variables & Features Obtained
 - `temperature`: Surface dry-bulb temperature ($^\circ\text{C}$, 2-meter), range $[2.9, 35.6]^\circ\text{C}$, mean $23.1^\circ\text{C}$.
 - `relative_humidity`: Surface relative humidity ($\%$, 2-meter), range $[13.0, 100.0]\%$, mean $81.5\%$.
-- `wind_speed`: 10-meter wind speed ($\text{m/s}$, converted to $\text{km/h}$ via $\times 3.6$), range $[0.0, 17.4]\text{ m/s}$.
+- `wind_speed`: 10-meter wind speed (**`m/s` canonical unit per Decision D07**; historical notes suggesting $\times 3.6$ conversion to $\text{km/h}$ are superseded), train range $[0.0, 17.35]\text{ m/s}$ (overall $[0.0, 17.4]\text{ m/s}$).
 - `wind_direction`: 10-meter wind vector bearing (degrees, $0\text{--}360^\circ$).
 - `pressure`: Atmospheric surface barometric pressure ($\text{hPa}$), range $[986.5, 1029.9]\text{ hPa}$.
 - `rainfall`: Hourly liquid precipitation ($\text{mm}$), range $[0.0, 61.8]\text{ mm}$.

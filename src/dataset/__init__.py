@@ -1,20 +1,66 @@
-"""Dataset construction, windowing, feature normalization, and missingness simulation module."""
+"""Dataset construction, windowing, feature normalization, missingness, and HK contracts."""
 
+from src.dataset.configurations import (
+    DEFAULT_CONFIGURATION_ID,
+    EXPECTED_SOURCE_CHANNEL_NAMES,
+    EXPECTED_SOURCE_UNITS,
+    FeatureConfiguration,
+    TEMPORAL_ALIGNMENT_CONTRACT,
+    build_canonical_feature_schema,
+    build_configuration_registry,
+    load_verified_source_channel_schema,
+    resolve_configuration,
+)
+from src.dataset.contract import (
+    DEFAULT_DATASET_CONTRACT_PATH,
+    build_hong_kong_dataset_contract,
+    load_hong_kong_dataset_contract,
+    validate_hong_kong_dataset_contract,
+)
+from src.dataset.hk_dataset import (
+    BENCHMARK_SCENARIO_PATHS,
+    HongKongSpatialTemporalDataset,
+    resolve_benchmark_mask_path,
+    to_model_inputs,
+)
 from src.dataset.normalization import (
     CANONICAL_13_CHANNELS,
+    DEFAULT_NORMALIZATION_ARTIFACT_PATH,
     POLLUTANT_CHANNELS,
     MET_CHANNELS,
     TRAFFIC_CHANNELS,
     FeatureNormalizer,
+    build_all_normalization_artifacts,
+    build_configuration_normalization_stats,
+    load_configuration_normalizer,
 )
 from src.dataset.missingness import (
     DEFAULT_TARGET_CHANNELS,
     ExperimentalMaskGenerator,
     simulate_missingness,
 )
+from src.dataset.spatial import (
+    DEFAULT_SPATIAL_CONTRACT_PATH,
+    HongKongSpatialContract,
+    build_spatial_contract,
+    build_synchronized_group_index,
+    compute_haversine_distance_matrix,
+    haversine_km,
+    validate_distance_matrix,
+)
 from src.dataset.split import (
     SPLIT_NAMES,
     ChronologicalSplitManager,
+)
+from src.dataset.transformations import (
+    DEFAULT_ANOMALY_ARTIFACT_PATH,
+    LOCAL_RADIUS_MASK_ID,
+    TRAFFIC_DOUBLE_AGGREGATION_FIX_ID,
+    apply_local_radius_traffic_mask,
+    apply_traffic_double_aggregation_fix,
+    build_traffic_anomaly_artifact,
+    load_traffic_anomaly_spec,
+    resolve_local_coverage_stations,
 )
 
 __all__ = [
@@ -28,4 +74,40 @@ __all__ = [
     "simulate_missingness",
     "SPLIT_NAMES",
     "ChronologicalSplitManager",
+    "DEFAULT_CONFIGURATION_ID",
+    "EXPECTED_SOURCE_CHANNEL_NAMES",
+    "EXPECTED_SOURCE_UNITS",
+    "FeatureConfiguration",
+    "TEMPORAL_ALIGNMENT_CONTRACT",
+    "load_verified_source_channel_schema",
+    "build_canonical_feature_schema",
+    "build_configuration_registry",
+    "resolve_configuration",
+    "DEFAULT_ANOMALY_ARTIFACT_PATH",
+    "TRAFFIC_DOUBLE_AGGREGATION_FIX_ID",
+    "LOCAL_RADIUS_MASK_ID",
+    "build_traffic_anomaly_artifact",
+    "load_traffic_anomaly_spec",
+    "apply_traffic_double_aggregation_fix",
+    "resolve_local_coverage_stations",
+    "apply_local_radius_traffic_mask",
+    "DEFAULT_SPATIAL_CONTRACT_PATH",
+    "HongKongSpatialContract",
+    "haversine_km",
+    "compute_haversine_distance_matrix",
+    "validate_distance_matrix",
+    "build_spatial_contract",
+    "build_synchronized_group_index",
+    "DEFAULT_NORMALIZATION_ARTIFACT_PATH",
+    "build_configuration_normalization_stats",
+    "build_all_normalization_artifacts",
+    "load_configuration_normalizer",
+    "BENCHMARK_SCENARIO_PATHS",
+    "HongKongSpatialTemporalDataset",
+    "resolve_benchmark_mask_path",
+    "to_model_inputs",
+    "DEFAULT_DATASET_CONTRACT_PATH",
+    "build_hong_kong_dataset_contract",
+    "load_hong_kong_dataset_contract",
+    "validate_hong_kong_dataset_contract",
 ]

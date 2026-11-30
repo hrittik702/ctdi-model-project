@@ -83,16 +83,27 @@ def test_missingness_description():
 
 def test_context_builder_with_real_window():
     """Test EnvironmentalContextBuilder on actual dataset parquet windows."""
-    df_win = pd.read_parquet("data/interim/windows/24h_windows.parquet")
-    df_mask = pd.read_parquet("data/interim/windows/missingness_masks.parquet")
-    df_meta = pd.read_parquet("data/interim/windows/window_metadata.parquet")
+    from pathlib import Path
+
+    interim_win = Path("data/interim/windows/24h_windows.parquet")
+    if interim_win.exists():
+        df_win = pd.read_parquet(interim_win)
+        df_mask = pd.read_parquet("data/interim/windows/missingness_masks.parquet")
+        df_meta = pd.read_parquet("data/interim/windows/window_metadata.parquet")
+    else:
+        # Window 0 (station 66, train start) is stored equivalently in frozen v1.0 train/X_train.parquet.
+        pkg_dir = Path("data/final/CTDI_AirPollution_TrainingDataset_v1.0")
+        df_win = pd.read_parquet(pkg_dir / "train" / "X_train.parquet")
+        df_mask = pd.read_parquet(pkg_dir / "train" / "M_natural_train.parquet")
+        df_meta = pd.read_parquet("data/interim/windows/window_metadata.parquet")
 
     builder = EnvironmentalContextBuilder()
 
     # Pass Series directly
     row_w = df_win.iloc[0]
     row_m = df_mask.iloc[0]
-    meta = df_meta.iloc[0].to_dict()
+    meta = df_meta[df_meta["window_id"] == int(row_w["window_id"])].iloc[0].to_dict()
+    assert int(row_w["window_id"]) == int(row_m["window_id"]) == int(meta["window_id"]) == 0
 
     ctx = builder.build_context(row_w, row_m, meta)
     assert "temporal" in ctx
@@ -150,3 +161,23 @@ def test_mock_slm_encoder_forward():
         loss = z_C.sum()
         loss.backward()
         assert encoder.projection.weight.grad is not None
+
+
+def test_circular_wind_and_january_season_regression():
+    """Verify circular 0/360 wind averaging and Asia/Hong_Kong January season derivation."""
+    from src.context import compute_circular_wind_stats, extract_temporal_context
+
+    wind_res = compute_circular_wind_stats([359.0, 1.0], [4.5, 4.5])
+    assert wind_res["mean_wind_dir_deg"] == pytest.approx(0.0, abs=1e-4)
+    sp_d, wd_d, reg_d = describe_wind(
+        wind_res["mean_wind_speed_ms"],
+        wind_res["mean_wind_dir_deg"],
+        resultant_length=wind_res["resultant_length"],
+    )
+    assert sp_d == "moderate breeze"
+    assert wd_d == "northerly"
+    assert "continental outflow" in reg_d
+
+    temp_jan = extract_temporal_context({"start_timestamp": "2019-01-01 00:00:00"})
+    assert temp_jan["month"] == 1
+    assert temp_jan["season"] == "winter"

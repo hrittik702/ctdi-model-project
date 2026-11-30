@@ -1,5 +1,14 @@
 # CTDI Paper Dataset Specifications & Benchmark Reference
 
+> [!NOTE]
+> **Phase 4B-R.4B Reconciled Comparison Note (Paper Reference vs. Our Verified Hong Kong Dataset Contract):**
+> While Sections 1–7 below document Yu et al. (2025) Table I verbatim as a literature reference (`km/h` HKO wind speed, `Visibility`, `607 roads`, random 80/10/10 split), our verified executable Hong Kong Dataset Contract (`configs/hong_kong_dataset_contract.json`) adopts the following approved differences (**D01–D10**):
+> - **Default Feature Set (`D01`)**: `hk-b` (`11` channels: `5` pollutants + `6` ERA5 met), omitting harbour-tunnel traffic channels by default (`hk-c` retains `13` channels as optional ablation with runtime `/2.0` fix `S02`).
+> - **Wind Speed Unit (`D07`)**: Native **`m/s`** in stored tensors and runtime normalization (not `km/h`).
+> - **Meteorology Channel 8**: ERA5 **`rainfall` (`mm`)** (replacing unavailable public HKO `Visibility`).
+> - **Chronological Purge-Buffered Split (`D09`)**: `train=18,385` / `val=3,913` / `test=3,889` synchronized `[16, 24, C]` groups (`294,160 / 62,608 / 62,224` windows + `1,504` buffer windows), replacing random 80/10/10 shuffling to prevent 24h sliding-window leakage.
+> - **Traffic Coverage (`D05`)**: Available coordinates cover only the `6` Cross-Harbour/Eastern/Western tunnel links; `hk-c-local-mask-v1` masks stations `>10 km` as unavailable.
+
 **Core Reference Benchmark**: Yangwen Yu, Victor O. K. Li, Jacqueline C. K. Lam, Kelvin Chan, Qi Zhang, *"CTDI: CNN-Transformer-Based Spatial-Temporal Missing Air Pollution Data Imputation"*, **IEEE Transactions on Big Data**, vol. 11, no. 5, pp. 2442–2455, Sept.–Oct. 2025. [DOI: 10.1109/TBDATA.2025.3533882](https://doi.org/10.1109/TBDATA.2025.3533882)  
 **Study Domain**: Hong Kong Special Administrative Region (16 air quality stations × 26,304 continuous hours × 13 multi-modal channels; 2019-01-01 00:00 to 2021-12-31 23:00 HKT)  
 **Document Purpose**: **Primary Knowledge Document** providing a complete, self-contained reference for the published CTDI benchmark dataset, Table I reproduction, 13-channel definitions, spatial interpolation, visual verification, and explicit comparison with our reconstructed dataset.

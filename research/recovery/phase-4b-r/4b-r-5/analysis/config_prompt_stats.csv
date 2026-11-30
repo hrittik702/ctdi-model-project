@@ -1,0 +1,5 @@
+config_id,evaluated_station_windows,mean_chars,min_chars,max_chars,mean_words,max_words,met_available_pct,traffic_available_pct
+hk-a,800,557.8,495,744,68.9,96,0.0,0.0
+hk-b,800,867.2,775,1049,112.0,138,100.0,0.0
+hk-c,800,966.9,873,1149,124.0,150,100.0,100.0
+hk-c-local-mask-v1,800,964.8,838,1150,122.5,150,100.0,68.75
